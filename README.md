@@ -41,5 +41,37 @@ pytest                        # unit checks
 | `outputs/` | small result files (tables, figures, vector layers) |
 | `data/` | local cache (git-ignored) |
 
+## Third-party libraries and licences
+All are permissive open-source licences (no GPL). Versions are pinned in `requirements.txt`; licences were read from each installed package's metadata.
+
+| Library | Version | Licence | Use |
+|---|---|---|---|
+| [numpy](https://github.com/numpy/numpy/blob/main/LICENSE.txt) | 2.5.5 | BSD-3-Clause | arrays |
+| [pandas](https://github.com/pandas-dev/pandas/blob/main/LICENSE) | 3.1.2 | BSD-3-Clause | tables |
+| [scipy](https://github.com/scipy/scipy/blob/main/LICENSE.txt) | 1.18.1 | BSD-3-Clause | filters, distance transform |
+| [xarray](https://github.com/pydata/xarray/blob/main/LICENSE) | 2026.12.0 | Apache-2.0 | labelled rasters |
+| [rioxarray](https://github.com/corteva/rioxarray/blob/master/LICENSE) | 0.23.0 | Apache-2.0 | raster I/O, reprojection |
+| [rasterio](https://github.com/rasterio/rasterio/blob/main/LICENSE.txt) | 1.5.2 | BSD-3-Clause | GeoTIFF / GRIB reading |
+| [pyproj](https://github.com/pyproj4/pyproj/blob/main/LICENSE) | 3.8.0 | MIT | coordinate transforms |
+| [geopandas](https://github.com/geopandas/geopandas/blob/main/LICENSE.txt) | 1.2.1 | BSD-3-Clause | flood polygons |
+| [shapely](https://github.com/shapely/shapely/blob/main/LICENSE.txt) | 2.2.0 | BSD-3-Clause | geometry |
+| [pystac-client](https://github.com/stac-utils/pystac-client/blob/main/LICENSE) | 0.9.1 | Apache-2.0 | STAC search |
+| [planetary-computer](https://github.com/microsoft/planetary-computer-sdk-for-python/blob/main/LICENSE) | 1.0.0 | MIT | Planetary Computer URL signing |
+| [odc-stac](https://github.com/opendatacube/odc-stac/blob/develop/LICENSE) | 0.5.3 | Apache-2.0 | load STAC items to xarray |
+| [scikit-image](https://github.com/scikit-image/scikit-image/blob/main/LICENSE.txt) | 0.26.0 | BSD-3-Clause | small-object removal |
+| [scikit-learn](https://github.com/scikit-learn/scikit-learn/blob/main/COPYING) | 1.10.0 | BSD-3-Clause | gradient boosting, metrics |
+| [earthaccess](https://github.com/earthaccess-dev/earthaccess/blob/main/LICENSE.txt) | 1.0.0 | MIT | NASA Earthdata (IMERG, SMAP) |
+| [cdsapi](https://github.com/ecmwf/cdsapi/blob/master/LICENSE.txt) | 0.7.7 | Apache-2.0 | GloFAS download (EWDS) |
+| [h5py](https://github.com/h5py/h5py/blob/master/LICENSE) | 3.16.0 | BSD-3-Clause | HDF5 (IMERG, SMAP) |
+| [netCDF4](https://github.com/Unidata/netcdf4-python/blob/master/LICENSE) | 1.7.5.1.post1 | MIT | NetCDF (GloFAS) |
+| [folium](https://github.com/python-visualization/folium/blob/main/LICENSE.txt) | 1.0.0 | MIT | interactive map |
+| [matplotlib](https://matplotlib.org/stable/project/license.html) | 3.11.2 | PSF-based (Matplotlib licence) | figures |
+| [PyYAML](https://github.com/yaml/pyyaml/blob/main/LICENSE) | 6.0.4 | MIT | config |
+| [requests](https://github.com/psf/requests/blob/main/LICENSE) | 2.34.2 | Apache-2.0 | HTTP (GFS byte ranges) |
+| [pytest](https://github.com/pytest-dev/pytest/blob/main/LICENSE) | 9.2.0 | MIT | tests |
+| [jupyter](https://github.com/jupyter/jupyter/blob/master/LICENSE) | 1.1.1 | BSD-3-Clause | notebook |
+
+Map tiles in the demo: OpenStreetMap (ODbL) and Esri World Imagery (Esri terms of use), shown with attribution.
+
 ## License
 Code: MIT (see `LICENSE`). Data remain under their providers' licences; see `docs/data_inventory.md`.
