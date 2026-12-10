@@ -16,8 +16,15 @@ pip install -e .
 
 ## Run
 ```bash
-python -m floodintel scenes   # list Sentinel-1/2 scenes for the configured AOI and windows
+python -m floodintel scenes   # list Sentinel-1/2 scenes for the AOI -> outputs/inventory/scenes.csv
+python -m floodintel sample   # load + georeference a sample of every open dataset -> outputs/inventory/samples.json, outputs/figures/phase1_samples.png
+pytest                        # unit checks
 ```
+
+## Documentation
+| Phase | Document |
+|---|---|
+| 1 Study area and data | [`docs/study_area_event.md`](docs/study_area_event.md), [`docs/data_inventory.md`](docs/data_inventory.md), [`docs/data_readiness.md`](docs/data_readiness.md) |
 
 ## Repository layout
 | Path | Contents |
