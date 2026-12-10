@@ -62,3 +62,6 @@ features:                            # Phase 3 inputs
     gfs_publish: 5                   # GFS cycle files complete ~5 h after the cycle time
     glofas: 24                       # GloFAS 00 UTC forecast available by the next day
     s1_label: 24                     # Sentinel-1 RTC scene processed and mapped within 24 h
+
+demo:
+  valid_time: "2024-07-11T12:00"     # scene shown in the predicted layers

@@ -5,7 +5,7 @@ from pathlib import Path
 
 import yaml
 
-from . import detect, evaluate, features, fetch, labels, model, samples
+from . import demo, detect, evaluate, features, fetch, labels, model, samples
 
 
 def cmd_scenes(cfg):
@@ -81,6 +81,10 @@ def cmd_train(cfg):
     print(model.run(cfg).to_string())
 
 
+def cmd_demo(cfg):
+    print(demo.run(cfg))
+
+
 STEPS = {
     "scenes": cmd_scenes,
     "sample": cmd_sample,
@@ -92,6 +96,7 @@ STEPS = {
     "met": cmd_met,
     "features": cmd_features,
     "train": cmd_train,
+    "demo": cmd_demo,
 }
 
 
