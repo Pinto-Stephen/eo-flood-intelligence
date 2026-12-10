@@ -17,8 +17,7 @@
   - In our box, Morigaon (1,46,045) and Barpeta (1,39,399) were among the most affected districts.
   - Waters receded from about 9 Jul (≈18.8 lakh affected). About 6 lakh were still affected in 18 districts on 14 Jul.
 - **Sources**:
-  - ASDMA Daily Flood Reports, e.g. https://asdma.gov.in/pdf/flood_report/2024/Daily_Flood_Report_06.07.2024.pdf
-  - Figures as quoted by Business Standard (https://business-standard.com/india-news/assam-flood-situation-critical-2-45-million-affected-in-30-districts-124070600202_1.html)
+  - ASDMA Daily Flood Reports, e.g. https://asdma.gov.in/pdf/flood_report/2024/Daily_Flood_Report_06.07.2024.pdf (site unavailable when checked on 11 Dec 2026: expired HTTPS certificate)
   - OCHA ReliefWeb situation reports (https://reliefweb.int/report/india/situation-report-2-floods-north-east-india-5th-july-2024-1100-am-ist)
   - NRSC NDEM map: https://ndem.nrsc.gov.in/documents/Disaster_Document/2024/AS/asflood50dsc07062024_1100hrs/asflood50dsc07062024_1100hrs_vap1.pdf
   - The impact numbers are as reported by these sources, not independently verified.
