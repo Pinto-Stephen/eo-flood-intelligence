@@ -1,5 +1,6 @@
 """Data discovery and download from open catalogues (Microsoft Planetary Computer STAC)."""
 import csv
+import time
 from pathlib import Path
 
 import numpy as np
@@ -101,3 +102,32 @@ def gfs_apcp(run, fh, bbox):
         arr = src.read(1, window=w)
         transform = src.window_transform(w)
     return arr, transform, pd.Timestamp(run), pd.Timestamp(run) + pd.Timedelta(hours=fh)
+
+
+# ---- account-based sources (credentials in ~/.netrc / _netrc and ~/.cdsapirc, never in this repo) ----
+def earthdata_files(short_name, version, start, end, bbox, dest):
+    """Download granules from NASA Earthdata (IMERG: GPM_3IMERGHHL v07; SMAP: SPL3SMP_E v006)."""
+    import earthaccess
+    for attempt in range(4):  # the Earthdata login/search endpoints time out intermittently
+        try:
+            earthaccess.login(strategy="netrc")
+            res = earthaccess.search_data(short_name=short_name, version=version, temporal=(start, end), bounding_box=tuple(bbox))
+            break
+        except requests.RequestException:
+            if attempt == 3:
+                raise
+            time.sleep(10 * (attempt + 1))
+    Path(dest).mkdir(parents=True, exist_ok=True)
+    return [Path(p) for p in earthaccess.download(res, str(dest))]
+
+
+def glofas_forecast(day, leads_h, bbox, dest):
+    """GloFAS v4 control forecast of 24 h river discharge issued at 00 UTC on `day` (EWDS)."""
+    import cdsapi
+    w, s, e, n = bbox
+    req = {"system_version": ["version_4_0"], "forcing": ["ecmwf_ifs"], "product_type": ["control_forecast"],
+           "timespan": ["time_mean"], "variable": ["average_river_discharge_in_the_last_24_hours"], "year": [f"{day:%Y}"], "month": [f"{day:%m}"], "day": [f"{day:%d}"],
+           "leadtime_hour": [str(h) for h in leads_h], "data_format": "netcdf", "download_format": "unarchived", "area": [n, w, s, e]}
+    Path(dest).parent.mkdir(parents=True, exist_ok=True)
+    cdsapi.Client().retrieve("cems-glofas-forecast", req, str(dest))
+    return Path(dest)

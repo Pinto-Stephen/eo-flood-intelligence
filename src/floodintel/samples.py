@@ -1,12 +1,13 @@
 """Phase 1 data-readiness check: load a small sample of every anonymous dataset, verify georeferencing,
 save GeoTIFFs (data/samples, git-ignored), a JSON summary and a quicklook figure (outputs/)."""
 import json
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
 
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+import h5py
 import numpy as np
 import rioxarray  # noqa: F401  (registers .rio accessor)
 
@@ -52,6 +53,11 @@ def run(cfg):
                      bounds=[round(v, 2) for v in (transform.c, transform.f + transform.e * arr.shape[0], transform.c + transform.a * arr.shape[1], transform.f)],
                      nodata_frac=0.0, min=round(float(arr.min()), 1), max=round(float(arr.max()), 1)))
 
+    try:
+        rows += account_samples(cfg, data, out)
+    except Exception as e:  # no Earthdata/EWDS credentials: open-data samples still stand
+        print(f"account-based samples skipped: {e}")
+
     (out / "inventory").mkdir(parents=True, exist_ok=True)
     (out / "inventory" / "samples.json").write_text(json.dumps(rows, indent=1))
     fig, ax = plt.subplots(2, 4, figsize=(18, 7))
@@ -65,4 +71,59 @@ def run(cfg):
     fig.tight_layout()
     (out / "figures").mkdir(parents=True, exist_ok=True)
     fig.savefig(out / "figures" / "phase1_samples.png", dpi=80)
+    return rows
+
+
+def _box(lat, lon, bbox):
+    w, s, e, n = bbox
+    return (lat >= s) & (lat <= n), (lon >= w) & (lon <= e)
+
+
+def account_samples(cfg, data, out):
+    """IMERG (Earthdata), SMAP (Earthdata) and GloFAS (EWDS) samples; needs ~/.netrc and ~/.cdsapirc."""
+    bbox, rows, panels = cfg["aoi"]["bbox"], [], []
+
+    f = fetch.earthdata_files("GPM_3IMERGHHL", "07", "2024-07-03T00:00:00", "2024-07-03T00:29:59", bbox, data / "imerg")[0]
+    with h5py.File(f) as h:
+        lat, lon = h["Grid/lat"][:], h["Grid/lon"][:]
+        mlat, mlon = _box(lat, lon, bbox)
+        pr = h["Grid/precipitation"][0][np.ix_(mlon, mlat)].T[::-1]  # (lon, lat) -> north-up (lat, lon)
+    pr = np.where(pr < 0, np.nan, pr)
+    rows.append(dict(layer="imerg_late_precip", source="NASA GPM IMERG Late V07 (GES DISC)", time="2024-07-03 00:00-00:30 UTC (available ~14 h later)",
+                     crs="EPSG:4326", shape=list(pr.shape), resolution_m=["~11000", "~11000"], bounds=[float(lon[mlon][0]), float(lat[mlat][0]), float(lon[mlon][-1]), float(lat[mlat][-1])],
+                     nodata_frac=round(float(np.isnan(pr).mean()), 3), min=round(float(np.nanmin(pr)), 2), max=round(float(np.nanmax(pr)), 2)))
+    panels.append(("IMERG Late precip (mm/h), 3 Jul 2024 00:00Z", pr, "YlGnBu"))
+
+    f = fetch.earthdata_files("SPL3SMP_E", "006", "2024-07-02", "2024-07-02", bbox, data / "smap")[0]
+    with h5py.File(f) as h:  # PM pass: 95% of AOI valid on 2 Jul (AM: 3%)
+        g = h["Soil_Moisture_Retrieval_Data_PM"]
+        sm = g["soil_moisture_pm"][:]
+        lat = np.nanmax(np.where(g["latitude_pm"][:] < -900, np.nan, g["latitude_pm"][:]), axis=1)  # lat/lon are filled only
+        lon = np.nanmax(np.where(g["longitude_pm"][:] < -900, np.nan, g["longitude_pm"][:]), axis=0)  # where retrieved: use row/col max
+    sm = sm[np.ix_((lat >= bbox[1]) & (lat <= bbox[3]), (lon >= bbox[0]) & (lon <= bbox[2]))]
+    sm = np.where(sm < 0, np.nan, sm)
+    rows.append(dict(layer="smap_soil_moisture_pm", source="NASA SMAP L3 Enhanced SPL3SMP_E v006 (NSIDC)", time="2024-07-02 PM overpass (~18:00 local); AOI coverage varies 0-95% per pass",
+                     crs="EASE-Grid 2.0 global (EPSG:6933)", shape=list(sm.shape), resolution_m=[9000, 9000], bounds=[float(bbox[0]), float(bbox[1]), float(bbox[2]), float(bbox[3])],
+                     nodata_frac=round(float(np.isnan(sm).mean()), 3), min=round(float(np.nanmin(sm)), 3), max=round(float(np.nanmax(sm)), 3)))
+    panels.append(("SMAP soil moisture (m3/m3), 2 Jul 2024 PM", sm, "BrBG"))
+
+    p = data / "glofas" / "glofas_20240701.nc"
+    if not p.exists():
+        fetch.glofas_forecast(date(2024, 7, 1), [24, 48, 72], bbox, p)
+    import xarray as xr
+    with xr.open_dataset(p) as d:
+        q = d["avg_dis"].squeeze()
+        q72 = q.isel(forecast_period=-1).values
+        rows.append(dict(layer="glofas_discharge_fc", source="Copernicus GloFAS v4 control forecast (EWDS)",
+                         time=f"issue 2024-07-01 00Z, valid +{[int(x / np.timedelta64(1, 'h')) for x in d.forecast_period.values]} h",
+                         crs="EPSG:4326", shape=list(q.shape), resolution_m=["~5500", "~5500"],
+                         bounds=[float(d.longitude.min()), float(d.latitude.min()), float(d.longitude.max()), float(d.latitude.max())],
+                         nodata_frac=round(float(np.isnan(q.values).mean()), 3), min=round(float(np.nanmin(q.values)), 1), max=round(float(np.nanmax(q.values)), 1)))
+    panels.append(("GloFAS discharge fc +72 h (m3/s, log10), issued 1 Jul 2024", np.log10(np.where(q72 > 1, q72, np.nan)), "viridis"))
+
+    fig, ax = plt.subplots(1, 3, figsize=(18, 4.5))
+    for a, (title, arr, cmap) in zip(ax, panels):
+        fig.colorbar(a.imshow(arr, cmap=cmap), ax=a); a.set_title(title, fontsize=10)
+    fig.suptitle("Phase 1 readiness samples (account-based sources), central Assam AOI, native grids")
+    fig.tight_layout(); fig.savefig(out / "figures" / "phase1_samples_accounts.png", dpi=80)
     return rows
