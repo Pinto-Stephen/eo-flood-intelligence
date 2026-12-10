@@ -1,7 +1,6 @@
 % floodreport.sty: house style for the EO Flood Intelligence technical report.
-% Layout: full-bleed navy cover with large serif title; sans body in a narrow text column with
-% a wide outer margin for sidenotes, margin tables and pull quotes (after the latextypesetting.com
-% company-report showcase); all code and the cover motif are original.
+% Layout: full-bleed navy cover with large serif title, sans body, symmetric margins
+% (after the latextypesetting.com company-report showcase); all code and the cover motif are original.
 \NeedsTeXFormat{LaTeX2e}
 \ProvidesPackage{floodreport}[2026/12/11 EO Flood Intelligence report style]
 
@@ -16,23 +15,21 @@
 \RequirePackage{newtxsf}                    % sans-serif maths to match the body
 \RequirePackage[protrusion=true]{microtype}
 
-% ---------- page: narrow text column + wide outer margin ----------
-\RequirePackage[a4paper, top=30mm, bottom=28mm, left=24mm, textwidth=112mm,
-  marginparsep=8mm, marginparwidth=46mm, headheight=16pt, headsep=12mm, footskip=14mm]{geometry}
+% ---------- page ----------
+\RequirePackage[a4paper, top=30mm, bottom=28mm, left=24mm, right=24mm, headheight=16pt, headsep=12mm, footskip=14mm]{geometry}
 \linespread{1.12}
 \setlength{\parindent}{0pt}
 \setlength{\parskip}{6pt plus 1pt}
 \widowpenalty=10000 \clubpenalty=10000
 
 % ---------- packages ----------
-\RequirePackage{graphicx, float, booktabs, tabularx, array, changepage}
+\RequirePackage{graphicx, float, booktabs, tabularx, array}
 \RequirePackage[table]{xcolor}
 \RequirePackage{enumitem}
 \RequirePackage[most]{tcolorbox}
 \RequirePackage{tikz}
 \usetikzlibrary{arrows.meta, positioning, calc}
-\RequirePackage{titlesec, titletoc, fancyhdr, lastpage}
-\RequirePackage{marginnote}
+\RequirePackage{titlesec, titletoc, fancyhdr, lastpage, needspace}
 \RequirePackage[font={small,sf}, labelfont={bf,color=frNavy}, textfont={color=frNavy}, labelsep=colon,
   justification=raggedright, singlelinecheck=false, skip=6pt]{caption}
 \RequirePackage[hyperfootnotes=false, pdfusetitle]{hyperref}
@@ -64,10 +61,10 @@
 \setcounter{secnumdepth}{3}
 \setcounter{tocdepth}{2}
 \titleformat{\section}{\sffamily\fontsize{20}{24}\selectfont\bfseries\color{frNavy}}{\thesection}{0.6em}{}
-\titleformat{\subsection}{\sffamily\large\bfseries\color{frBlue}}{\thesubsection}{0.6em}{}
-\titleformat{\subsubsection}{\sffamily\normalsize\bfseries\color{frNavy}}{\thesubsubsection}{0.6em}{}
+\titleformat{\subsection}{\needspace{6\baselineskip}\sffamily\large\bfseries\color{frBlue}}{\thesubsection}{0.6em}{}
+\titleformat{\subsubsection}{\needspace{5\baselineskip}\sffamily\normalsize\bfseries\color{frNavy}}{\thesubsubsection}{0.6em}{}
 \titleformat{\paragraph}[runin]{\sffamily\normalsize\bfseries\color{frNavy}}{}{0pt}{}[.]
-\titlespacing*{\section}{0pt}{18pt}{10pt}[-\dimexpr\marginparsep+\marginparwidth\relax]
+\titlespacing*{\section}{0pt}{18pt}{10pt}
 \titlespacing*{\subsection}{0pt}{14pt}{4pt}
 \titlespacing*{\subsubsection}{0pt}{10pt}{2pt}
 \newcommand{\sectionbreak}{\clearpage}
@@ -88,11 +85,10 @@
 \crefname{finding}{Finding}{Findings}
 \crefname{appendix}{Appendix}{Appendices}
 
-% ---------- header / footer (span text + margin) ----------
+% ---------- header / footer ----------
 \newcommand{\frshorttitle}{}
 \pagestyle{fancy}
 \fancyhf{}
-\fancyhfoffset[R]{\dimexpr\marginparsep+\marginparwidth\relax}
 \renewcommand{\sectionmark}[1]{\markboth{Section \thesection.\enspace #1}{}}
 \fancyhead[L]{\sffamily\small\bfseries\color{frNavy}\leftmark}
 \fancyfoot[L]{\sffamily\small\bfseries\color{frNavy}Page \thepage}
@@ -111,18 +107,6 @@
 \renewcommand{\midrule}{\arrayrulecolor{frBlue}\specialrule{1.4pt}{2pt}{3pt}\arrayrulecolor{frRule}}
 \newcommand{\rowrule}{\arrayrulecolor{frRule}\specialrule{0.4pt}{2pt}{2pt}}
 \renewcommand{\bottomrule}{\arrayrulecolor{frRule}\specialrule{0.4pt}{2pt}{0pt}\arrayrulecolor{black}}
-
-% ---------- width helper: content spanning text column + margin ----------
-\newenvironment{fullwidth}{\begin{adjustwidth}{0pt}{-\dimexpr\marginparsep+\marginparwidth\relax}}{\end{adjustwidth}}
-
-% ---------- margin material ----------
-\newcommand{\sidenote}[1]{\marginnote{\raggedright\footnotesize\color{frInk}#1}}
-% \margintable{caption}{label}{tabular}
-\newcommand{\margintable}[3]{\marginnote{\raggedright\captionsetup{type=table, font={footnotesize,sf}}\caption{#1}\label{#2}\footnotesize #3}}
-% \pullquote{text}: serif blue quote in the margin
-\newcommand{\pullquote}[1]{\marginnote{\raggedright
-  \tikz[baseline=-2pt]{\fill[frBlue] (0,0) circle (3pt); \fill[frBlue] (8pt,0) circle (3pt);}\par\vspace{2pt}
-  {\rmfamily\Large\color{frBlue}\linespread{1.0}\selectfont #1}}}
 
 % ---------- callouts ----------
 \newcounter{finding}
