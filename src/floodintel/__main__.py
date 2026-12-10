@@ -1,10 +1,11 @@
 """CLI: python -m floodintel <step> [--config config.yaml]"""
+
 import argparse
 from pathlib import Path
 
 import yaml
 
-from . import fetch
+from . import fetch, samples
 
 
 def cmd_scenes(cfg):
@@ -13,7 +14,12 @@ def cmd_scenes(cfg):
     print(f"{len(rows)} scenes -> {out}")
 
 
-STEPS = {"scenes": cmd_scenes}
+def cmd_sample(cfg):
+    for r in samples.run(cfg):
+        print(r)
+
+
+STEPS = {"scenes": cmd_scenes, "sample": cmd_sample}
 
 
 def main():

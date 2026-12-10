@@ -12,3 +12,7 @@ _netrc
 .cdsapirc
 *.key
 *.egg-info/
+CLAUDE.md
+CLAUDE.local.md
+.claude/
+.dodsrc

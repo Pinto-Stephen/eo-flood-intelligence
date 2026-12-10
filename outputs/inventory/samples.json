@@ -1,0 +1,233 @@
+[
+ {
+  "layer": "s1_vv_db_pre",
+  "source": "Sentinel-1 RTC (Planetary Computer)",
+  "time": "2024-04-01T23:55:30",
+  "crs": "EPSG:32646",
+  "shape": [
+   1132,
+   2009
+  ],
+  "resolution_m": [
+   100.0,
+   100.0
+  ],
+  "bounds": [
+   249500.0,
+   2864700.0,
+   450400.0,
+   2977900.0
+  ],
+  "nodata_frac": 0.37,
+  "min": -23.207,
+  "max": 24.648
+ },
+ {
+  "layer": "s1_vv_db_event",
+  "source": "Sentinel-1 RTC (Planetary Computer)",
+  "time": "2024-07-04T12:05:45",
+  "crs": "EPSG:32646",
+  "shape": [
+   1132,
+   2009
+  ],
+  "resolution_m": [
+   100.0,
+   100.0
+  ],
+  "bounds": [
+   249500.0,
+   2864700.0,
+   450400.0,
+   2977900.0
+  ],
+  "nodata_frac": 0.687,
+  "min": -26.626,
+  "max": 16.564
+ },
+ {
+  "layer": "s2_ndwi",
+  "source": "Sentinel-2 L2A (Planetary Computer)",
+  "time": "2024-05-25",
+  "crs": "EPSG:32646",
+  "shape": [
+   1132,
+   2009
+  ],
+  "resolution_m": [
+   100.0,
+   100.0
+  ],
+  "bounds": [
+   249500.0,
+   2864700.0,
+   450400.0,
+   2977900.0
+  ],
+  "nodata_frac": 0.0,
+  "min": -0.605,
+  "max": 0.817
+ },
+ {
+  "layer": "dem",
+  "source": "cop-dem-glo-30 (Planetary Computer)",
+  "time": "static",
+  "crs": "EPSG:32646",
+  "shape": [
+   1132,
+   2009
+  ],
+  "resolution_m": [
+   100.0,
+   100.0
+  ],
+  "bounds": [
+   249500.0,
+   2864700.0,
+   450400.0,
+   2977900.0
+  ],
+  "nodata_frac": 0.0,
+  "min": 28.467,
+  "max": 2284.778
+ },
+ {
+  "layer": "jrc_occurrence",
+  "source": "jrc-gsw (Planetary Computer)",
+  "time": "static",
+  "crs": "EPSG:32646",
+  "shape": [
+   1132,
+   2009
+  ],
+  "resolution_m": [
+   100.0,
+   100.0
+  ],
+  "bounds": [
+   249500.0,
+   2864700.0,
+   450400.0,
+   2977900.0
+  ],
+  "nodata_frac": 0.0,
+  "min": 0.0,
+  "max": 100.0
+ },
+ {
+  "layer": "worldcover",
+  "source": "esa-worldcover (Planetary Computer)",
+  "time": "static",
+  "crs": "EPSG:32646",
+  "shape": [
+   1132,
+   2009
+  ],
+  "resolution_m": [
+   100.0,
+   100.0
+  ],
+  "bounds": [
+   249500.0,
+   2864700.0,
+   450400.0,
+   2977900.0
+  ],
+  "nodata_frac": 0.0,
+  "min": 10.0,
+  "max": 90.0
+ },
+ {
+  "layer": "gfs_apcp_0_72h",
+  "source": "NOAA GFS 0.25 deg (AWS open data)",
+  "time": "issue 2024-07-01 00:00:00, valid 2024-07-04 00:00:00",
+  "crs": "EPSG:4326 (0-360 lon)",
+  "shape": [
+   4,
+   8
+  ],
+  "resolution_m": [
+   0.25,
+   0.25
+  ],
+  "bounds": [
+   90.375,
+   25.875,
+   92.375,
+   26.875
+  ],
+  "nodata_frac": 0.0,
+  "min": 30.375,
+  "max": 246.375
+ },
+ {
+  "layer": "imerg_late_precip",
+  "source": "NASA GPM IMERG Late V07 (GES DISC)",
+  "time": "2024-07-03 00:00:00 + 30 min UTC (available ~14 h later)",
+  "crs": "EPSG:4326",
+  "shape": [
+   10,
+   20
+  ],
+  "resolution_m": [
+   0.1,
+   0.1
+  ],
+  "bounds": [
+   90.5,
+   25.9,
+   92.5,
+   26.9
+  ],
+  "nodata_frac": 0.0,
+  "min": 0.0,
+  "max": 0.41
+ },
+ {
+  "layer": "smap_soil_moisture_pm",
+  "source": "NASA SMAP L3 Enhanced SPL3SMP_E v006 (NSIDC)",
+  "time": "2024-07-02 PM pass (~18:00 local); AOI coverage varies 0-95% per pass",
+  "crs": "EASE-Grid 2.0 (EPSG:6933)",
+  "shape": [
+   12,
+   22
+  ],
+  "resolution_m": [
+   9000,
+   9000
+  ],
+  "bounds": [
+   90.5,
+   25.9,
+   92.5,
+   26.9
+  ],
+  "nodata_frac": 0.049,
+  "min": 0.406,
+  "max": 0.568
+ },
+ {
+  "layer": "glofas_discharge_fc",
+  "source": "Copernicus GloFAS v4 control forecast (EWDS)",
+  "time": "issue 2024-07-01 00Z, valid +[24, 48, 72] h",
+  "crs": "EPSG:4326",
+  "shape": [
+   3,
+   20,
+   40
+  ],
+  "resolution_m": [
+   0.05,
+   0.05
+  ],
+  "bounds": [
+   90.525,
+   25.925,
+   92.475,
+   26.875
+  ],
+  "nodata_frac": 0.0,
+  "min": 5.297,
+  "max": 74294.812
+ }
+]
