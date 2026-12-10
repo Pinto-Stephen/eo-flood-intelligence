@@ -70,7 +70,7 @@ def static_features(cfg, labels):
     lc, res = cfg["labels"], cfg["labels"]["resolution_m"]
     f = lc["cell_factor"]
     jrc, dem = detect._static(tuple(cfg["aoi"]["bbox"]), cfg["crs"], res)
-    wc = fetch.load("worldcover", cfg, "2000-01-01", "2030-01-01", res).map.isel(time=-1).values
+    wc = fetch.load("worldcover", cfg, "2000-01-01", "2030-01-01", res)["map"].isel(time=-1).values
     water = np.nan_to_num(jrc) >= 50  # river / wetland network from 37 years of Landsat water occurrence
     dist, (ir, ic) = distance_transform_edt(~water, return_indices=True)
     hand = dem - dem[ir, ic]  # height above the nearest water pixel (a simple HAND proxy)
@@ -156,7 +156,9 @@ def _gfs(run, fh, bbox, data):
         return None
     p = Path(data) / "gfs" / f"{run:%Y%m%d%H}_f{fh:03d}.npz"
     if not p.exists():
-        arr, t, *_ = fetch.gfs_apcp(run.to_pydatetime(), fh, list(bbox))
+        arr, t, *_ = fetch.gfs_apcp(
+            run.to_pydatetime(), fh, [bbox[0] - 0.25, bbox[1] - 0.25, bbox[2] + 0.25, bbox[3] + 0.25]
+        )  # pad one GFS cell
         p.parent.mkdir(parents=True, exist_ok=True)
         np.savez_compressed(p, apcp=arr, west=t.c, north=t.f, dlon=t.a, dlat=-t.e)
     return dict(np.load(p))
@@ -271,16 +273,9 @@ def build(cfg):
             rows.append(df)
         print(f"scene {k + 1}/{labels.sizes['scene']} {valid:%Y-%m-%d %H:%M}: {ok.sum()} cells", flush=True)
     table = pd.concat(rows, ignore_index=True)
+    num = table.select_dtypes("float64").columns
+    table[num] = table[num].astype("float32")  # ~5 M rows: halve memory
     out = data / "features"
     out.mkdir(parents=True, exist_ok=True)
-    table.to_parquet(out / "table.parquet") if _has_parquet() else table.to_pickle(out / "table.pkl")
+    table.to_pickle(out / "table.pkl")
     return table
-
-
-def _has_parquet():
-    try:
-        import pyarrow  # noqa: F401
-
-        return True
-    except ImportError:
-        return False

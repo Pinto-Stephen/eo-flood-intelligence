@@ -55,7 +55,7 @@ labels:                              # Phase 3 targets (python -m floodintel lab
 
 features:                            # Phase 3 inputs
   lead_in_days: 14                   # extra days before each monsoon window for antecedent rain / soil moisture
-  met_workers: 4                     # parallel processes for streaming IMERG / SMAP
+  met_workers: 2                     # parallel processes for streaming IMERG / SMAP
   availability_h:                    # conservative delay from observation to availability (leakage control)
     imerg_daily_late: 24             # day end + 24 h (Late run latency ~14 h, plus daily aggregation)
     smap_l3: 48                      # overpass + 48 h
