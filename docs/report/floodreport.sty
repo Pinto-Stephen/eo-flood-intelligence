@@ -139,9 +139,9 @@
   \begin{tikzpicture}[remember picture, overlay]
     \fill[frNavy] (current page.south west) rectangle (current page.north east);
     \draw[frPeri, line width=0.6pt] ([xshift=24mm, yshift=-24mm]current page.north west) -- ([xshift=-22mm, yshift=-24mm]current page.north east);
-    % large partner logo, offset into the lower right
-    \IfFileExists{#4}{\node[anchor=south east, inner sep=0pt, opacity=0.95] at ([xshift=-18mm, yshift=62mm]current page.south east)
-      {\includegraphics[width=150mm]{#4}};}{}
+    % large partner mark in the lower right, running slightly off the page edge
+    \IfFileExists{#4}{\node[anchor=south east, inner sep=0pt, opacity=0.95] at ([xshift=20mm, yshift=48mm]current page.south east)
+      {\includegraphics[width=170mm]{#4}};}{}
     \node[anchor=north west, text width=165mm, align=left, inner sep=0pt]
       at ([xshift=24mm, yshift=-38mm]current page.north west)
       {\rmfamily\fontsize{74}{74}\selectfont\spaceskip=0.28em plus 0.1em\color{frPeri}#1};
