@@ -17,3 +17,11 @@ CLAUDE.local.md
 .claude/
 .dodsrc
 outputs/detection/*.geojson
+
+# LaTeX build files
+docs/report/*.aux
+docs/report/*.log
+docs/report/*.fls
+docs/report/*.fdb_latexmk
+docs/report/*.out
+docs/report/*.toc

@@ -1,0 +1,146 @@
+% floodreport.sty: house style for the EO Flood Intelligence technical report.
+% Layout inspired by ESA / ECMWF technical memoranda and Copernicus EMS reports:
+% a cover band, a document-control block, key-figure cards, numbered callouts.
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{floodreport}[2026/12/10 EO Flood Intelligence report style]
+
+% ---------- fonts and page ----------
+\RequirePackage[T1]{fontenc}
+\RequirePackage[utf8]{inputenc}
+\RequirePackage[lining]{XCharter}
+\RequirePackage[scale=0.88]{FiraSans}
+\RequirePackage[scale=0.85]{sourcecodepro}
+\RequirePackage[charter, vvarbb]{newtxmath}
+\RequirePackage[protrusion=true, expansion=false]{microtype}
+\RequirePackage[a4paper, top=27mm, bottom=25mm, left=24mm, right=24mm, headheight=14pt]{geometry}
+\linespread{1.06}
+\setlength{\parskip}{3pt plus 1pt}
+\widowpenalty=10000 \clubpenalty=10000
+
+% ---------- packages ----------
+\RequirePackage{graphicx, float, booktabs, tabularx, array, multirow, amsmath}
+\RequirePackage[table]{xcolor}
+\RequirePackage{enumitem}
+\RequirePackage[most]{tcolorbox}
+\RequirePackage{tikz}
+\usetikzlibrary{arrows.meta, positioning, calc}
+\RequirePackage{titlesec, titletoc, fancyhdr, lastpage}
+\RequirePackage[font={small,sf}, labelfont={bf,color=frAccent}, labelsep=period, skip=6pt]{caption}
+\RequirePackage[hyperfootnotes=false, pdfusetitle]{hyperref}
+\RequirePackage[capitalise, noabbrev, nameinlink]{cleveref}
+
+% ---------- colours ----------
+\definecolor{frNavy}{HTML}{14325C}
+\definecolor{frAccent}{HTML}{00838F}
+\definecolor{frLight}{HTML}{EAF3F6}
+\definecolor{frGrey}{HTML}{5F6B76}
+\definecolor{frAmber}{HTML}{B7791F}
+\definecolor{obs}{HTML}{DC3220}
+\definecolor{pred}{HTML}{E66100}
+\hypersetup{colorlinks=true, linkcolor=frAccent, urlcolor=frAccent, citecolor=frAccent}
+
+% ---------- lists ----------
+\setlist{nosep, topsep=3pt, leftmargin=*}
+\setlist[itemize]{label={\color{frAccent}\scriptsize$\blacksquare$}}
+
+% ---------- headings ----------
+\setcounter{secnumdepth}{3}
+\setcounter{tocdepth}{2}
+\titleformat{\section}[block]{\sffamily\Large\bfseries\color{frNavy}}
+  {\colorbox{frAccent}{\makebox[1.6em]{\color{white}\thesection}}}{0.6em}{}[\vspace{2pt}{\color{frAccent}\titlerule[0.8pt]}]
+\titleformat{\subsection}{\sffamily\large\bfseries\color{frNavy}}{\color{frAccent}\thesubsection}{0.7em}{}
+\titleformat{\subsubsection}{\sffamily\normalsize\bfseries\color{frNavy}}{\color{frAccent}\thesubsubsection}{0.6em}{}
+\titleformat{\paragraph}[runin]{\sffamily\normalsize\bfseries\color{frNavy}}{}{0pt}{}[.]
+\titlespacing*{\section}{0pt}{16pt}{8pt}
+\titlespacing*{\subsection}{0pt}{12pt}{4pt}
+\titlespacing*{\subsubsection}{0pt}{9pt}{3pt}
+
+% ---------- table of contents ----------
+\titlecontents{section}[1.8em]{\addvspace{4pt}\sffamily\bfseries\color{frNavy}}
+  {\contentslabel{1.8em}}{}{\titlerule*[0.6pc]{}\contentspage}
+\titlecontents{subsection}[4.2em]{\sffamily\small}
+  {\contentslabel{2.4em}}{}{\titlerule*[0.6pc]{.}\contentspage}
+
+% ---------- cross-reference names ----------
+\crefname{section}{Section}{Sections}
+\crefname{subsection}{Section}{Sections}
+\crefname{subsubsection}{Section}{Sections}
+\crefname{table}{Table}{Tables}
+\crefname{figure}{Figure}{Figures}
+\crefname{equation}{Eq.}{Eqs.}
+\crefname{finding}{Finding}{Findings}
+\crefname{appendix}{Appendix}{Appendices}
+
+% ---------- header and footer ----------
+\newcommand{\frshorttitle}{}
+\newcommand{\frversion}{}
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\sectionmark}[1]{\markboth{\thesection\quad #1}{}}
+\fancyhead[L]{\sffamily\footnotesize\color{frGrey}\frshorttitle}
+\fancyhead[R]{\sffamily\footnotesize\color{frGrey}\leftmark}
+\fancyfoot[L]{\sffamily\footnotesize\color{frGrey}\frversion}
+\fancyfoot[R]{\sffamily\footnotesize\color{frGrey}Page \thepage\ of \pageref*{LastPage}}
+\renewcommand{\headrule}{\hbox to\headwidth{\color{frAccent}\leaders\hrule height 0.5pt\hfill}}
+\renewcommand{\footrulewidth}{0pt}
+\fancypagestyle{plain}{\fancyhf{}\fancyfoot[R]{\sffamily\footnotesize\color{frGrey}Page \thepage\ of \pageref*{LastPage}}\renewcommand{\headrulewidth}{0pt}}
+
+% ---------- tables ----------
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+\newcommand{\thead}[1]{\sffamily\bfseries\small #1}
+\newcommand{\headrow}{\rowcolor{frLight}}
+\renewcommand{\arraystretch}{1.18}
+
+% ---------- callouts ----------
+\newcounter{finding}
+\newtcolorbox{keyfinding}[1][]{enhanced, breakable, colback=frLight, colframe=frAccent, boxrule=0pt,
+  leftrule=3pt, arc=0pt, left=8pt, right=8pt, top=5pt, bottom=5pt, fontupper=\small,
+  before upper={\refstepcounter{finding}{\sffamily\bfseries\color{frAccent}Finding \thefinding.\enspace}}, #1}
+\newtcolorbox{limitation}[1][]{enhanced, breakable, colback=frAmber!7, colframe=frAmber, boxrule=0pt,
+  leftrule=3pt, arc=0pt, left=8pt, right=8pt, top=5pt, bottom=5pt, fontupper=\small,
+  before upper={{\sffamily\bfseries\color{frAmber}Limitation.\enspace}}, #1}
+\newtcolorbox{notebox}[1][]{enhanced, colback=white, colframe=frGrey!50, boxrule=0.5pt, arc=2pt,
+  left=8pt, right=8pt, fontupper=\small, #1}
+\newtcolorbox{summarybox}{enhanced, colback=white, colframe=frNavy, boxrule=0.8pt, arc=0pt,
+  left=10pt, right=10pt, top=6pt, bottom=6pt, title={\sffamily\bfseries Executive summary},
+  coltitle=white, colbacktitle=frNavy, fonttitle=\large}
+
+% ---------- key-figure cards ----------
+% \keyfigure{value}{label}
+\newcommand{\keyfigure}[2]{%
+  \begin{tcolorbox}[enhanced, width=\linewidth, colback=frLight, colframe=frLight, arc=2pt,
+    boxrule=0pt, left=4pt, right=4pt, top=5pt, bottom=5pt, halign=center, nobeforeafter]
+  {\sffamily\bfseries\LARGE\color{frNavy}#1}\\[1pt]{\sffamily\scriptsize\color{frGrey}#2}
+  \end{tcolorbox}}
+
+% ---------- inline helpers ----------
+\newcommand{\code}[1]{\texttt{\small #1}}
+\newcommand{\tbd}[1]{\textcolor{red!70!black}{\sffamily\bfseries[TBD: #1]}}
+\newcommand{\observed}{\textcolor{obs}{\sffamily\bfseries observed}}
+\newcommand{\predicted}{\textcolor{pred}{\sffamily\bfseries predicted}}
+
+% ---------- cover page ----------
+% \makecover{title}{subtitle}{metadata rows (key & value \\)}{figure path}{disclaimer}
+\newcommand{\makecover}[5]{%
+  \thispagestyle{empty}
+  \begin{tikzpicture}[remember picture, overlay]
+    \fill[frNavy] (current page.north west) rectangle ([yshift=-95mm]current page.north east);
+    \fill[frAccent] ([yshift=-95mm]current page.north west) rectangle ([yshift=-97mm]current page.north east);
+    \node[anchor=north west, text width=160mm, align=left, inner sep=0pt]
+      at ([xshift=24mm, yshift=-24mm]current page.north west)
+      {\sffamily\small\color{white!75!frAccent}\MakeUppercase{Technical report}\\[10pt]
+       \sffamily\bfseries\fontsize{24}{29}\selectfont\color{white}#1\\[10pt]
+       \sffamily\large\color{white!85!frNavy}#2};
+  \end{tikzpicture}
+  \vspace*{78mm}
+  \begin{center}\includegraphics[width=\linewidth, height=78mm, keepaspectratio]{#4}\end{center}
+  \vspace{4mm}
+  {\sffamily\small
+  \begin{tabularx}{\linewidth}{@{}>{\bfseries\color{frNavy}}l L@{}}
+  #3
+  \end{tabularx}}
+  \vfill
+  \begin{notebox}#5\end{notebox}
+  \newpage}
+
+\endinput
