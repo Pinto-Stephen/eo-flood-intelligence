@@ -6,8 +6,9 @@
 - **Opening and georeferencing**:
   - S1 (pre and event), S2 NDWI, Copernicus DEM, JRC occurrence and WorldCover were loaded onto one common grid (EPSG:32646, 100 m for the sample) with identical bounds.
   - A GFS 72 h precipitation forecast (issued 1 Jul 2024 00Z) was read from its GRIB message.
+  - With the free accounts, an IMERG Late half-hour (3 Jul 2024 00:00Z), a SMAP L3 soil-moisture pass (2 Jul 2024 PM) and a GloFAS v4 control forecast (issued 1 Jul 2024, +24/48/72 h) were downloaded and subset to the AOI (`outputs/figures/phase1_samples_accounts.png`).
   - Every layer's CRS, shape, bounds, value range and no-data fraction is recorded in `samples.json`.
-- **Sanity checks**:
+- **Sanity checks** (GloFAS peak forecast discharge ≈74,000 m³/s on the Brahmaputra main stem; SMAP 0.41–0.57 m³/m³, near saturation in the monsoon):
   - The floodplain sits at 28–80 m in the DEM, with hills up to 2,285 m at the box edges.
   - JRC occurrence and WorldCover both trace the Brahmaputra channel.
   - S1 VV ranges from about −23 to +25 dB, as expected for water, cropland and urban/layover.
@@ -25,7 +26,9 @@
 | Coarse meteorological data (GFS 28 km, IMERG 11 km, SMAP 9 km) vs S1 at 20 m | Rainfall cannot resolve individual fields or villages. | Predict on a ~1 km grid. Rainfall features are attached to every cell inside their native pixel, and coarse resolution is stated in all outputs. Terrain and permanent-water features supply the fine-scale contrast. |
 | GloFAS daily time step | 6 h and 12 h horizons have no native river value. | Use the forecast for the day containing the valid time, documented as such. |
 | IMERG Late latency (~14 h) | Using IMERG for a half-hour less than 14 h before issue time would leak information that was not yet available. | Each IMERG value gets `available_at = observation_end + 14 h`; the leakage test asserts `available_at <= issue_time`. |
-| Accounts pending (Earthdata, EWDS) | IMERG, SMAP and GloFAS samples not yet downloaded. | Access steps documented (`data_inventory.md` rows 7–9). Samples are added at the start of Phase 3. Nothing else depends on accounts. |
+| SMAP swath gaps | Over the AOI some days have no valid pass (30 Jun, 1 Jul 2024); a good pass arrives every 2–3 days. | Use the most recent valid value before the issue time and its age as a feature. |
+| GloFAS dataset schema changed (v4.0 / v5.0, IFS / AIFS forcing) | Requests with old parameter names return no data. | Pin `version_4_0` + `ecmwf_ifs` control forecast, which is available for 2023–2025, so train and test years use one consistent model version. |
+| Earthdata login endpoint times out intermittently | Downloads fail randomly. | Login and search retry up to 4 times with back-off (`fetch.earthdata_files`). |
 | DEM is a surface model (trees, buildings) | Height-above-river is biased in villages and forest. | Used only as a relative feature. Slope masking is restricted to the hills at the box edges. |
 
 ## Access steps for account-based data

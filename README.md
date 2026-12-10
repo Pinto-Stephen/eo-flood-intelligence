@@ -17,7 +17,8 @@ pip install -e .
 ## Run
 ```bash
 python -m floodintel scenes   # list Sentinel-1/2 scenes for the AOI -> outputs/inventory/scenes.csv
-python -m floodintel sample   # load + georeference a sample of every open dataset -> outputs/inventory/samples.json, outputs/figures/phase1_samples.png
+python -m floodintel sample   # load + georeference a sample of every dataset -> outputs/inventory/samples.json, outputs/figures/phase1_samples*.png
+                              # (IMERG/SMAP/GloFAS need free Earthdata + EWDS logins, see docs/data_readiness.md; skipped without them)
 pytest                        # unit checks
 ```
 

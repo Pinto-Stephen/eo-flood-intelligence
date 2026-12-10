@@ -159,5 +159,75 @@
   "nodata_frac": 0.0,
   "min": 30.4,
   "max": 246.4
+ },
+ {
+  "layer": "imerg_late_precip",
+  "source": "NASA GPM IMERG Late V07 (GES DISC)",
+  "time": "2024-07-03 00:00-00:30 UTC (available ~14 h later)",
+  "crs": "EPSG:4326",
+  "shape": [
+   10,
+   20
+  ],
+  "resolution_m": [
+   "~11000",
+   "~11000"
+  ],
+  "bounds": [
+   90.54999542236328,
+   25.94999885559082,
+   92.44999694824219,
+   26.849998474121094
+  ],
+  "nodata_frac": 0.0,
+  "min": 0.0,
+  "max": 0.41
+ },
+ {
+  "layer": "smap_soil_moisture_pm",
+  "source": "NASA SMAP L3 Enhanced SPL3SMP_E v006 (NSIDC)",
+  "time": "2024-07-02 PM overpass (~18:00 local); AOI coverage varies 0-95% per pass",
+  "crs": "EASE-Grid 2.0 global (EPSG:6933)",
+  "shape": [
+   12,
+   22
+  ],
+  "resolution_m": [
+   9000,
+   9000
+  ],
+  "bounds": [
+   90.5,
+   25.9,
+   92.5,
+   26.9
+  ],
+  "nodata_frac": 0.049,
+  "min": 0.406,
+  "max": 0.568
+ },
+ {
+  "layer": "glofas_discharge_fc",
+  "source": "Copernicus GloFAS v4 control forecast (EWDS)",
+  "time": "issue 2024-07-01 00Z, valid +[24, 48, 72] h",
+  "crs": "EPSG:4326",
+  "shape": [
+   3,
+   20,
+   40
+  ],
+  "resolution_m": [
+   "~5500",
+   "~5500"
+  ],
+  "bounds": [
+   90.525,
+   25.925,
+   92.475,
+   26.875
+  ],
+  "nodata_frac": 0.0,
+  "min": 5.3,
+  "max": 74294.8
  }
 ]
