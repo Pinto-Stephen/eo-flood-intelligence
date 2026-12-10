@@ -254,7 +254,7 @@ def met_day(product, day, bbox, dest):
             time.sleep(10 * (attempt + 1))
     if not res:
         return None
-    with earthaccess.open(res[:1])[0] as f, h5py.File(f) as h:
+    with h5py.File(earthaccess.open(res[:1])[0]) as h:
         if product == "imerg":
             arr, _ = imerg_subset(h["precipitation"][0], h["lat"][:], h["lon"][:], bbox)
             out = dict(precip_mm=arr.astype("float32"))
