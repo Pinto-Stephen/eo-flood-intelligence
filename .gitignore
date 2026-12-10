@@ -25,3 +25,4 @@ docs/report/*.fls
 docs/report/*.fdb_latexmk
 docs/report/*.out
 docs/report/*.toc
+outputs/video/frames/

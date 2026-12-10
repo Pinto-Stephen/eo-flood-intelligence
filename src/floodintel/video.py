@@ -4,7 +4,6 @@ Silent by design: narration can be recorded over it (docs/video_script.md). Need
 """
 
 import json
-import shutil
 import subprocess
 from pathlib import Path
 
@@ -133,7 +132,8 @@ def season_frames(cfg, outdir):
         bx.tick_params(labelsize=11)
         for s in ("top", "right"):
             bx.spines[s].set_visible(False)
-        bx.xaxis.set_major_formatter(matplotlib.dates.DateFormatter("%d %b"))
+        bx.xaxis.set_major_locator(matplotlib.dates.MonthLocator())
+        bx.xaxis.set_major_formatter(matplotlib.dates.DateFormatter("%b"))
         fig.text(
             0.71, 0.2, "Each frame is one satellite pass.\nCoverage differs by orbit; grey = not imaged.", fontsize=14, color="#5A6699"
         )
@@ -144,9 +144,9 @@ def season_frames(cfg, outdir):
 def run(cfg):
     out = Path(cfg["paths"]["outputs"]) / "video"
     frames = out / "frames"
-    if frames.exists():
-        shutil.rmtree(frames)
-    frames.mkdir(parents=True)
+    frames.mkdir(parents=True, exist_ok=True)
+    for p in frames.glob("*"):  # clear files, not the folder: OneDrive may lock the folder itself
+        p.unlink()
     o = Path(cfg["paths"]["outputs"])
     seq = []  # (png, seconds)
 
@@ -220,17 +220,16 @@ def run(cfg):
 
     metrics = o / "prediction" / "metrics_2024.csv"
     if metrics.exists():
-        m = pd.read_csv(metrics)
-        piv = m.pivot(index="horizon_h", columns="method", values="pr_auc").reset_index()
-        piv.columns = ["Horizon (h)"] + [c.replace("_", " ") for c in piv.columns[1:]]
+        g = pd.read_csv(metrics).set_index(["horizon_h", "method"]).pr_auc
         seq.append(
             (
-                table_slide(
+                image_slide(
                     frames / "04.png",
                     "Predicted · experimental",
-                    "Flood likelihood on the held-out 2024 monsoon (PR-AUC)",
-                    piv.round(3).astype(str),
-                    "Every input used only after it would have been available at the issue time.",
+                    "Flood likelihood on the held-out 2024 monsoon",
+                    o / "prediction" / "pr_auc_by_horizon.png",
+                    f"PR-AUC at +24 h: model {g[24, 'model']:.2f}, persistence {g[24, 'persistence']:.2f}, "
+                    "no skill 0.09. Inputs only as available at issue time.",
                 ),
                 9,
             )
@@ -289,5 +288,6 @@ def run(cfg):
         ],
         check=True,
     )
-    shutil.rmtree(frames)
+    for p in frames.glob("*"):
+        p.unlink()
     return mp4, sum(s for _, s in seq)
