@@ -79,7 +79,7 @@ def write_csv(rows, path):
 # ---- raster loading (reused by detection) ----
 COLLECTIONS = {  # name -> (STAC collection, assets)
     "s1": ("sentinel-1-rtc", ["vv", "vh"]),
-    "s2": ("sentinel-2-l2a", ["B03", "B08", "SCL"]),
+    "s2": ("sentinel-2-l2a", ["B03", "B08", "B11", "SCL"]),
     "dem": ("cop-dem-glo-30", ["data"]),
     "jrc": ("jrc-gsw", ["occurrence"]),
     "worldcover": ("esa-worldcover", ["map"]),
@@ -95,6 +95,14 @@ def load(kind, cfg, start, end, resolution, items=None, query=None):
     return odc.stac.load(
         items, bands=bands, bbox=cfg["aoi"]["bbox"], crs=cfg["crs"], resolution=resolution, groupby="solar_day", chunks={}
     ).compute()
+
+
+def read_raster(path):
+    """Single-band GeoTIFF as an in-memory DataArray; the file is closed before returning (no open handles at exit)."""
+    import rioxarray
+
+    with rioxarray.open_rasterio(path) as da:
+        return da.squeeze("band", drop=True).load()
 
 
 def to_db(linear):
@@ -151,10 +159,13 @@ def earthdata_files(short_name, version, start, end, bbox, dest):
     return [Path(p) for p in earthaccess.download(res, str(dest))]
 
 
-def glofas_forecast(day, leads_h, bbox, dest):
-    """GloFAS v4 control forecast of 24 h river discharge issued at 00 UTC on `day` (EWDS)."""
+def glofas_forecast(days, leads_h, bbox, dest):
+    """GloFAS v4 control forecasts of mean river discharge over the previous 24 h, issued 00 UTC on each of `days`
+    (one calendar year per request; the month x day lists are a cross product, extra days are harmless)."""
     import cdsapi
 
+    days = pd.DatetimeIndex(days)
+    assert days.year.nunique() == 1, "one year per request"
     w, s, e, n = bbox
     req = {
         "system_version": ["version_4_0"],
@@ -162,9 +173,9 @@ def glofas_forecast(day, leads_h, bbox, dest):
         "product_type": ["control_forecast"],
         "timespan": ["time_mean"],
         "variable": ["average_river_discharge_in_the_last_24_hours"],
-        "year": [f"{day:%Y}"],
-        "month": [f"{day:%m}"],
-        "day": [f"{day:%d}"],
+        "year": [f"{days[0]:%Y}"],
+        "month": sorted({f"{d:%m}" for d in days}),
+        "day": sorted({f"{d:%d}" for d in days}),
         "leadtime_hour": [str(h) for h in leads_h],
         "data_format": "netcdf",
         "download_format": "unarchived",

@@ -1,0 +1,19 @@
+{
+ "date": "2024-07-04",
+ "orbit": 114,
+ "acquisition_utc": "2024-07-04T12:05:45",
+ "dry_reference_dates": [
+  "2024-02-23",
+  "2024-03-06",
+  "2024-03-18",
+  "2024-03-30",
+  "2024-04-23"
+ ],
+ "resolution_m": 30,
+ "water_threshold_db": -14.1,
+ "valid_km2": 7098.7,
+ "flood_km2": 666.5,
+ "pre_event_water_km2": 506.8,
+ "masked_terrain_km2": 1409.4,
+ "flood_polygons": 4511
+}
