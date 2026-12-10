@@ -133,19 +133,15 @@
 \newcommand{\predicted}{\textcolor{pred}{\bfseries predicted}}
 
 % ---------- cover ----------
-% \makecover{title}{subtitle}{date line}{logo file; if missing, a text credit is shown}
+% \makecover{title}{subtitle}{date line}{logo file, drawn large in the lower right if present}
 \newcommand{\makecover}[4]{%
   \thispagestyle{empty}
   \begin{tikzpicture}[remember picture, overlay]
     \fill[frNavy] (current page.south west) rectangle (current page.north east);
     \draw[frPeri, line width=0.6pt] ([xshift=24mm, yshift=-24mm]current page.north west) -- ([xshift=-22mm, yshift=-24mm]current page.north east);
-    % motif: braided river channels crossing on the diagonal (original)
-    \begin{scope}[shift={(current page.south east)}, line cap=round, line width=28mm]
-      \draw[frSlate, opacity=0.45] (-118mm,118mm) -- (-52mm,-25mm);
-      \draw[frSlate, opacity=0.8]  (-22mm,118mm) -- (-95mm,-25mm);
-      \draw[frMint] (34mm,150mm) -- (-20mm,40mm);
-      \draw[frBlue] (-72mm,40mm) -- (-72mm,-25mm);
-    \end{scope}
+    % large partner logo, offset into the lower right
+    \IfFileExists{#4}{\node[anchor=south east, inner sep=0pt, opacity=0.95] at ([xshift=-18mm, yshift=62mm]current page.south east)
+      {\includegraphics[width=150mm]{#4}};}{}
     \node[anchor=north west, text width=165mm, align=left, inner sep=0pt]
       at ([xshift=24mm, yshift=-38mm]current page.north west)
       {\rmfamily\fontsize{74}{74}\selectfont\spaceskip=0.28em plus 0.1em\color{frPeri}#1};
@@ -153,8 +149,7 @@
       at ([xshift=24mm, yshift=-150mm]current page.north west)
       {{\color{white}\rule{8mm}{1.2pt}}\\[8pt]{\sffamily\large\color{white}#2\\[4pt]#3}};
     \node[anchor=south west, inner sep=0pt] at ([xshift=24mm, yshift=22mm]current page.south west)
-      {\IfFileExists{#4}{\includegraphics[height=12mm]{#4}}%
-        {\sffamily\small\color{white!80!frPeri}\begin{tabular}{@{}l@{}}Submission to the Topcoder\,\texttimes\,Wipro\\EO Flood Intelligence challenge\end{tabular}}};
+      {\sffamily\small\color{white!80!frPeri}\begin{tabular}{@{}l@{}}Submission to the Topcoder\,\texttimes\,Wipro\\EO Flood Intelligence challenge\end{tabular}};
   \end{tikzpicture}
   \null\newpage}
 
