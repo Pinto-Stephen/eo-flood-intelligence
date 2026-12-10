@@ -18,3 +18,15 @@ horizons_h: [6, 12, 24, 48, 72]
 paths:
   data: data
   outputs: outputs
+
+samples:                             # Phase 1 readiness sample (python -m floodintel sample)
+  resolution_m: 100
+  s1_pre: ["2024-04-01", "2024-04-06"]
+  s1_event: ["2024-07-04", "2024-07-04"]
+  s2_day: "2024-05-25"
+  gfs_run: "2024-07-01T00:00"
+  gfs_hours: 72
+  imerg_halfhour: "2024-07-03T00:00:00"
+  smap_day: "2024-07-02"               # PM pass covers 95% of the AOI (3 Jul has no pass)
+  glofas_issue: "2024-07-01"
+  glofas_leads_h: [24, 48, 72]

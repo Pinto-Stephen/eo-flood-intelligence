@@ -19,8 +19,8 @@
    2977900.0
   ],
   "nodata_frac": 0.37,
-  "min": -23.21,
-  "max": 24.65
+  "min": -23.207,
+  "max": 24.648
  },
  {
   "layer": "s1_vv_db_event",
@@ -42,8 +42,8 @@
    2977900.0
   ],
   "nodata_frac": 0.687,
-  "min": -26.63,
-  "max": 16.56
+  "min": -26.626,
+  "max": 16.564
  },
  {
   "layer": "s2_ndwi",
@@ -65,8 +65,8 @@
    2977900.0
   ],
   "nodata_frac": 0.0,
-  "min": -0.6,
-  "max": 0.82
+  "min": -0.605,
+  "max": 0.817
  },
  {
   "layer": "dem",
@@ -88,8 +88,8 @@
    2977900.0
   ],
   "nodata_frac": 0.0,
-  "min": 28.47,
-  "max": 2284.78
+  "min": 28.467,
+  "max": 2284.778
  },
  {
   "layer": "jrc_occurrence",
@@ -147,37 +147,37 @@
    8
   ],
   "resolution_m": [
-   "~27800",
-   "~27800"
+   0.25,
+   0.25
   ],
   "bounds": [
-   90.38,
-   25.88,
-   92.38,
-   26.88
+   90.375,
+   25.875,
+   92.375,
+   26.875
   ],
   "nodata_frac": 0.0,
-  "min": 30.4,
-  "max": 246.4
+  "min": 30.375,
+  "max": 246.375
  },
  {
   "layer": "imerg_late_precip",
   "source": "NASA GPM IMERG Late V07 (GES DISC)",
-  "time": "2024-07-03 00:00-00:30 UTC (available ~14 h later)",
+  "time": "2024-07-03 00:00:00 + 30 min UTC (available ~14 h later)",
   "crs": "EPSG:4326",
   "shape": [
    10,
    20
   ],
   "resolution_m": [
-   "~11000",
-   "~11000"
+   0.1,
+   0.1
   ],
   "bounds": [
-   90.54999542236328,
-   25.94999885559082,
-   92.44999694824219,
-   26.849998474121094
+   90.5,
+   25.9,
+   92.5,
+   26.9
   ],
   "nodata_frac": 0.0,
   "min": 0.0,
@@ -186,8 +186,8 @@
  {
   "layer": "smap_soil_moisture_pm",
   "source": "NASA SMAP L3 Enhanced SPL3SMP_E v006 (NSIDC)",
-  "time": "2024-07-02 PM overpass (~18:00 local); AOI coverage varies 0-95% per pass",
-  "crs": "EASE-Grid 2.0 global (EPSG:6933)",
+  "time": "2024-07-02 PM pass (~18:00 local); AOI coverage varies 0-95% per pass",
+  "crs": "EASE-Grid 2.0 (EPSG:6933)",
   "shape": [
    12,
    22
@@ -217,8 +217,8 @@
    40
   ],
   "resolution_m": [
-   "~5500",
-   "~5500"
+   0.05,
+   0.05
   ],
   "bounds": [
    90.525,
@@ -227,7 +227,7 @@
    26.875
   ],
   "nodata_frac": 0.0,
-  "min": 5.3,
-  "max": 74294.8
+  "min": 5.297,
+  "max": 74294.812
  }
 ]

@@ -1,4 +1,5 @@
 """Data discovery and download from open catalogues (Microsoft Planetary Computer STAC)."""
+
 import csv
 import time
 from pathlib import Path
@@ -9,9 +10,9 @@ import pandas as pd
 import planetary_computer
 import pystac_client
 import requests
-from shapely.geometry import box, shape
 from rasterio.io import MemoryFile
 from rasterio.windows import from_bounds
+from shapely.geometry import box, shape
 
 STAC_URL = "https://planetarycomputer.microsoft.com/api/stac/v1"
 
@@ -34,12 +35,34 @@ def scene_table(cfg):
     for window, (start, end) in (("dry_reference", ev["dry_reference"]), ("event", ev["window"])):
         for it in search("sentinel-1-rtc", bbox, start, end):
             p = it.properties
-            rows.append(dict(window=window, sensor="S1-RTC", datetime_utc=p["datetime"], platform=p.get("platform"),
-                             orbit=p.get("sat:relative_orbit"), direction=p.get("sat:orbit_state"), cloud_pct="", aoi_cover=cover(it), id=it.id))
+            rows.append(
+                dict(
+                    window=window,
+                    sensor="S1-RTC",
+                    datetime_utc=p["datetime"],
+                    platform=p.get("platform"),
+                    orbit=p.get("sat:relative_orbit"),
+                    direction=p.get("sat:orbit_state"),
+                    cloud_pct="",
+                    aoi_cover=cover(it),
+                    id=it.id,
+                )
+            )
         for it in search("sentinel-2-l2a", bbox, start, end, query={"eo:cloud_cover": {"lt": 40}}):
             p = it.properties
-            rows.append(dict(window=window, sensor="S2-L2A", datetime_utc=p["datetime"], platform=p.get("platform"),
-                             orbit=p.get("sat:relative_orbit"), direction="", cloud_pct=round(p["eo:cloud_cover"], 1), aoi_cover=cover(it), id=it.id))
+            rows.append(
+                dict(
+                    window=window,
+                    sensor="S2-L2A",
+                    datetime_utc=p["datetime"],
+                    platform=p.get("platform"),
+                    orbit=p.get("sat:relative_orbit"),
+                    direction="",
+                    cloud_pct=round(p["eo:cloud_cover"], 1),
+                    aoi_cover=cover(it),
+                    id=it.id,
+                )
+            )
     return rows
 
 
@@ -69,8 +92,9 @@ def load(kind, cfg, start, end, resolution, items=None, query=None):
     items = items if items is not None else search(coll, cfg["aoi"]["bbox"], start, end, query=query)
     if not items:
         raise ValueError(f"no {coll} items for {start}..{end}")
-    return odc.stac.load(items, bands=bands, bbox=cfg["aoi"]["bbox"], crs=cfg["crs"],
-                         resolution=resolution, groupby="solar_day", chunks={}).compute()
+    return odc.stac.load(
+        items, bands=bands, bbox=cfg["aoi"]["bbox"], crs=cfg["crs"], resolution=resolution, groupby="solar_day", chunks={}
+    ).compute()
 
 
 def to_db(linear):
@@ -84,7 +108,7 @@ GFS_URL = "https://noaa-gfs-bdp-pds.s3.amazonaws.com/gfs.{d:%Y%m%d}/{d:%H}/atmos
 def apcp_byte_range(idx_lines, fh):
     """Byte range of the 0..fh h total-precipitation message in a GFS .idx listing (end "" = to end of file)."""
     tags = [f":APCP:surface:0-{fh} hour acc"] + ([f":APCP:surface:0-{fh // 24} day acc"] if fh % 24 == 0 else [])
-    i = next(k for k, l in enumerate(idx_lines) if any(t in l for t in tags))  # whole days are labelled "0-N day acc"
+    i = next(k for k, line in enumerate(idx_lines) if any(t in line for t in tags))  # whole days are labelled "0-N day acc"
     end = int(idx_lines[i + 1].split(":")[1]) - 1 if i + 1 < len(idx_lines) else ""
     return int(idx_lines[i].split(":")[1]), end
 
@@ -93,10 +117,15 @@ def gfs_apcp(run, fh, bbox):
     """Total precipitation (kg m-2 = mm) accumulated 0..fh h from the GFS run issued at `run` (UTC datetime).
 
     Only the APCP GRIB message is downloaded (HTTP byte range found via the .idx file).
+    GFS longitudes run 0-360; valid as-is for eastern-hemisphere AOIs such as Assam.
     Returns (array, affine transform, issue time, valid time)."""
     url = GFS_URL.format(d=run, fh=fh)
-    start, end = apcp_byte_range(requests.get(url + ".idx", timeout=60).text.splitlines(), fh)
-    blob = requests.get(url, headers={"Range": f"bytes={start}-{end}"}, timeout=120).content
+    idx = requests.get(url + ".idx", timeout=60)
+    idx.raise_for_status()
+    start, end = apcp_byte_range(idx.text.splitlines(), fh)
+    msg = requests.get(url, headers={"Range": f"bytes={start}-{end}"}, timeout=120)
+    msg.raise_for_status()
+    blob = msg.content
     with MemoryFile(blob) as mf, mf.open() as src:
         w = from_bounds(*bbox, transform=src.transform).round_offsets().round_lengths()
         arr = src.read(1, window=w)
@@ -108,6 +137,7 @@ def gfs_apcp(run, fh, bbox):
 def earthdata_files(short_name, version, start, end, bbox, dest):
     """Download granules from NASA Earthdata (IMERG: GPM_3IMERGHHL v07; SMAP: SPL3SMP_E v006)."""
     import earthaccess
+
     for attempt in range(4):  # the Earthdata login/search endpoints time out intermittently
         try:
             earthaccess.login(strategy="netrc")
@@ -124,10 +154,66 @@ def earthdata_files(short_name, version, start, end, bbox, dest):
 def glofas_forecast(day, leads_h, bbox, dest):
     """GloFAS v4 control forecast of 24 h river discharge issued at 00 UTC on `day` (EWDS)."""
     import cdsapi
+
     w, s, e, n = bbox
-    req = {"system_version": ["version_4_0"], "forcing": ["ecmwf_ifs"], "product_type": ["control_forecast"],
-           "timespan": ["time_mean"], "variable": ["average_river_discharge_in_the_last_24_hours"], "year": [f"{day:%Y}"], "month": [f"{day:%m}"], "day": [f"{day:%d}"],
-           "leadtime_hour": [str(h) for h in leads_h], "data_format": "netcdf", "download_format": "unarchived", "area": [n, w, s, e]}
+    req = {
+        "system_version": ["version_4_0"],
+        "forcing": ["ecmwf_ifs"],
+        "product_type": ["control_forecast"],
+        "timespan": ["time_mean"],
+        "variable": ["average_river_discharge_in_the_last_24_hours"],
+        "year": [f"{day:%Y}"],
+        "month": [f"{day:%m}"],
+        "day": [f"{day:%d}"],
+        "leadtime_hour": [str(h) for h in leads_h],
+        "data_format": "netcdf",
+        "download_format": "unarchived",
+        "area": [n, w, s, e],
+    }
     Path(dest).parent.mkdir(parents=True, exist_ok=True)
     cdsapi.Client().retrieve("cems-glofas-forecast", req, str(dest))
     return Path(dest)
+
+
+def has_credentials():
+    """True when both Earthdata (~/.netrc or ~/_netrc) and EWDS (~/.cdsapirc) credential files exist."""
+    home = Path.home()
+    return ((home / ".netrc").exists() or (home / "_netrc").exists()) and (home / ".cdsapirc").exists()
+
+
+def imerg_subset(precip, lat, lon, bbox):
+    """Cut an IMERG field stored as (lon, lat), lat ascending, to the bbox; return a north-up (lat, lon) array in mm/h.
+
+    Negative fill values become NaN. Also returns cell-edge bounds (w, s, e, n) for the 0.1-degree grid."""
+    w, s, e, n = bbox
+    mlat, mlon = (lat >= s) & (lat <= n), (lon >= w) & (lon <= e)
+    out = precip[np.ix_(mlon, mlat)].T[::-1].astype("float64")
+    half = 0.05
+    edges = (lon[mlon][0] - half, lat[mlat][0] - half, lon[mlon][-1] + half, lat[mlat][-1] + half)
+    return np.where(out < 0, np.nan, out), tuple(float(x) for x in edges)
+
+
+EASE2_M09 = dict(rows=1624, cols=3856, res=9008.055210146, x0=-17367530.44516138, y0=7314540.79258289)  # EPSG:6933
+
+
+def ease2_m09_axes():
+    """Latitude of every row and longitude of every column of the global EASE-Grid 2.0 9 km grid (cell centres)."""
+    from pyproj import Transformer
+
+    g, t = EASE2_M09, Transformer.from_crs("EPSG:6933", "EPSG:4326", always_xy=True)
+    x = g["x0"] + (np.arange(g["cols"]) + 0.5) * g["res"]
+    y = g["y0"] - (np.arange(g["rows"]) + 0.5) * g["res"]
+    lon, _ = t.transform(x, np.zeros_like(x))
+    _, lat = t.transform(np.zeros_like(y), y)
+    return lat, lon
+
+
+def smap_subset(sm, bbox):
+    """Cut a SMAP L3 Enhanced (9 km EASE-2) field to the bbox on the fixed grid; fill values (<0) become NaN.
+
+    Uses grid geometry, not the file's lat/lon fields, which are filled only where a retrieval exists."""
+    assert sm.shape == (EASE2_M09["rows"], EASE2_M09["cols"]), sm.shape
+    w, s, e, n = bbox
+    lat, lon = ease2_m09_axes()
+    out = sm[np.ix_((lat >= s) & (lat <= n), (lon >= w) & (lon <= e))].astype("float64")
+    return np.where(out < 0, np.nan, out)
