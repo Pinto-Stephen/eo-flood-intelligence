@@ -23,6 +23,11 @@ python -m floodintel detect   # Phase 2: Sentinel-1 flood maps for the configure
 python -m floodintel validate # Phase 2: same events vs independent Sentinel-2 water maps -> outputs/evaluation/
 python -m floodintel sensitivity  # flood skill vs change threshold -> outputs/evaluation/sensitivity_drop_db.csv
 python -m floodintel glofas   # GloFAS forecasts for the 2023-2025 monsoons (queued at ECMWF; slow)
+python -m floodintel labels   # Phase 3: Sentinel-1 detection on every 2023-2025 monsoon scene -> data/labels/labels.nc (960 m cells)
+python -m floodintel met      # IMERG daily rain + SMAP soil moisture, AOI subsets streamed from Earthdata
+python -m floodintel features # leakage-checked feature table for 6/12/24/48/72 h -> data/features/table.pkl
+python -m floodintel train    # model + 3 baselines, 2024 hold-out metrics, figures, bootstrap CIs, exposure -> outputs/prediction/
+python -m floodintel demo     # Phase 4: interactive map, OBSERVED and PREDICTED layers -> outputs/demo/flood_map.html
 pytest                        # unit checks
 ```
 
@@ -31,6 +36,9 @@ pytest                        # unit checks
 |---|---|
 | 1 Study area and data | [`docs/study_area_event.md`](docs/study_area_event.md), [`docs/data_inventory.md`](docs/data_inventory.md), [`docs/data_readiness.md`](docs/data_readiness.md) |
 | 2 Flood detection | [`docs/phase2_detection.md`](docs/phase2_detection.md) |
+| 3 Flood-likelihood prediction | [`docs/phase3_prediction.md`](docs/phase3_prediction.md) |
+| 4 Demo and report | [`notebooks/demo.ipynb`](notebooks/demo.ipynb), `outputs/demo/flood_map.html`, [`docs/report/report.pdf`](docs/report/report.pdf) |
+| Spec coverage | [`docs/requirements_coverage.md`](docs/requirements_coverage.md) |
 
 ## Repository layout
 | Path | Contents |

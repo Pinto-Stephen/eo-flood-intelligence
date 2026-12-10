@@ -73,13 +73,42 @@ Notes:
 
 ## 4. Results on the held-out 2024 monsoon
 
-METRICS_TABLE
+PR-AUC on 400,581 cell-times per horizon (34 Sentinel-1 scenes, 5 Jun – 28 Sep 2024; 9.0 % flooded, so a no-skill forecast scores 0.09). Source: `outputs/prediction/metrics_2024.csv`, `bootstrap_pr_auc_2024.csv`.
 
-FIGURES_NOTE
+| Horizon | Model | Persistence | Climatology | Rain rule | Model − persistence, 95 % CI | Model Brier | Model F1 (P / R) |
+|---|---|---|---|---|---|---|---|
+| +6 h | **0.647** | 0.531 | 0.418 | 0.149 | +0.075 to +0.166 | 0.0494 | 0.591 (0.51 / 0.70) |
+| +12 h | **0.656** | 0.531 | 0.418 | 0.130 | +0.091 to +0.170 | 0.0488 | 0.594 (0.52 / 0.70) |
+| +24 h | **0.648** | 0.531 | 0.418 | 0.140 | +0.082 to +0.163 | 0.0496 | 0.586 (0.52 / 0.68) |
+| +48 h | **0.612** | 0.482 | 0.418 | 0.133 | +0.098 to +0.167 | 0.0524 | 0.558 (0.49 / 0.66) |
+| +72 h | **0.606** | 0.482 | 0.418 | 0.137 | +0.095 to +0.157 | 0.0530 | 0.554 (0.48 / 0.65) |
+
+- **The model beats all three baselines at every horizon.** Against the strongest, persistence, the gain is +0.08 to +0.17 PR-AUC, and the paired scene-block bootstrap interval excludes zero at every horizon.
+- **Skill decays slowly with lead time:** 0.65 at +6–24 h, 0.61 at +48–72 h. This is consistent with slowly varying inputs (recent flooding, terrain, river discharge) carrying much of the signal. No ablation was run to confirm it.
+- **Persistence is identical at +6, +12 and +24 h.** A Sentinel-1 label becomes available 24 h after acquisition, and passes are about two days apart, so for any horizon up to 24 h the latest usable scene is the same one. The same holds for +48 and +72 h.
+- **The rain rule is barely above no skill (0.13–0.15).** Rain alone does not say where water will stand; terrain and river state do.
+- **Decision threshold** 0.229 (chosen out-of-fold on 2023/2025): precision about 0.5 and recall about 0.65–0.70. It favours not missing flooded cells.
+
+Figures (all in `outputs/prediction/`):
+
+- `pr_auc_by_horizon.png`: PR-AUC by horizon for the model and the three baselines.
+- `likelihood_2024-07-11.png`: the observed flood fraction on 11 Jul 2024 11:57 UTC beside the +72 h (issued 8 Jul) and +24 h (issued 10 Jul) likelihood. The predicted pattern matches the observed one: the broad floodplain belt in the west of the box and the dense cluster near its eastern edge. The prediction is broader than the observation, as the precision of about 0.5 implies.
+- The demo map `outputs/demo/flood_map.html` has one PREDICTED layer per horizon for that valid time, each named with its issue and valid time, kept separate from the OBSERVED layers.
+
+**Exposure (11 Jul 2024; ESA WorldCover 2021):**
+
+| | Area (km²) | Cropland (km²) | Built-up (km²) |
+|---|---|---|---|
+| OBSERVED new flood (Sentinel-1, 30 m) | 1,833 | 1,309 | 0.3 |
+| PREDICTED +24 h, cells above threshold (960 m) | 4,921 | 2,950 | 60 |
+
+Cropland dominates the observed flood (71 %). Observed built-up area is near zero partly because SAR misses flooding in settlements: buildings brighten the radar return instead of darkening it. The predicted figures count whole 960 m cells, so they are an upper bound.
 
 ## 5. Uncertainty
 
-UNCERTAINTY_NOTE
+- **Calibration.** `outputs/prediction/reliability.png`: per horizon, the predicted likelihood is plotted against the observed flooded fraction in ten quantile bins. The points lie on the diagonal at every horizon (worst at +72 h, a few points under). A predicted 0.2 means about 20 % of such cells were flooded.
+- **Sampling uncertainty.** 95 % intervals come from resampling whole scenes 200 times. Cells within one scene are correlated, so resampling cells would overstate certainty. The model PR-AUC interval is about ±0.06 at every horizon (for example 0.586–0.699 at +24 h). The paired model − persistence interval is +0.08 to +0.17.
+- **Not quantified.** Weather-forecast spread (GFS and GloFAS are single runs) and label noise from Phase 2. The likelihoods therefore express *model* uncertainty given one forecast, not the full forecast uncertainty.
 
 ## 6. Limitations
 

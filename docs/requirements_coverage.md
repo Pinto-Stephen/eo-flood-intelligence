@@ -9,11 +9,11 @@ Status: ✅ done · ⏳ in progress · ⚠️ partially met, with the limitation
 |---|---|---|---|
 | 1 | Detect and delineate flooding with Sentinel-1, Sentinel-2 as complement | ✅ | `src/floodintel/detect.py`; `outputs/detection/`; Sentinel-2 MNDWI used as the independent reference (`src/floodintel/evaluate.py`) |
 | 2 | Compare pre-event and event observations | ✅ | Per-orbit dry-season median vs event scene; dates on every figure (`outputs/detection/flood_*.png`) |
-| 3 | Multivariate flood likelihood up to 72 h | ⏳ | `src/floodintel/features.py`, `src/floodintel/model.py`; inputs: rain (observed and forecast), river discharge forecast, soil moisture, terrain, land cover, past floods |
+| 3 | Multivariate flood likelihood up to 72 h | ✅ | `src/floodintel/features.py`, `src/floodintel/model.py`; inputs: rain (observed and forecast), river discharge forecast, soil moisture, terrain, land cover, past floods. PR-AUC 0.61–0.66 on 2024 (`docs/phase3_prediction.md` §4) |
 | 4 | Time-stamped outputs, observed separated from predicted | ✅ | Demo map layer names: `OBSERVED · <acquisition UTC>` vs `PREDICTED (experimental) +h · issued … → valid …` (`outputs/demo/flood_map.html`) |
-| 5 | Exposure of assets / land use | ⏳ | Built-up and cropland area inside observed and predicted flood (planned for the report) |
-| 6 | Evaluation against reference data or independent periods | ✅ / ⏳ | Detection vs same-day Sentinel-2 and the NRSC 23 Jun 2024 map (`docs/phase2_detection.md`); prediction on the held-out 2024 monsoon (`outputs/prediction/metrics_2024.csv`) |
-| 7 | Reproducible code, demo video, technical report | ⏳ | Code and CLI ✅ (`README.md`); report `docs/report.pdf` ⏳; video ⏳ |
+| 5 | Exposure of assets / land use | ✅ | Cropland and built-up area (ESA WorldCover) inside the observed 11 Jul 2024 flood and the +24 h predicted cells: `outputs/prediction/exposure.json`, report §6 |
+| 6 | Evaluation against reference data or independent periods | ✅ | Detection vs same-day Sentinel-2 and the NRSC 23 Jun 2024 map (`docs/phase2_detection.md`); prediction on the held-out 2024 monsoon (`outputs/prediction/metrics_2024.csv`) |
+| 7 | Reproducible code, demo video, technical report | ⏳ | Code and CLI ✅ (`README.md`); report `docs/report/report.pdf` ✅ (final copy at submission); video ⏳ |
 
 ## Data usage rules
 
@@ -52,12 +52,12 @@ Status: ✅ done · ⏳ in progress · ⚠️ partially met, with the limitation
 
 | Submit | Status | Evidence |
 |---|---|---|
-| Input variables and sources | ✅ | `src/floodintel/features.py` (docstrings); variable table in `docs/phase3_prediction.md` ⏳ |
+| Input variables and sources | ✅ | `src/floodintel/features.py` (docstrings); variable table in `docs/phase3_prediction.md` §2 |
 | SAR as context; observation time separate from forecast-valid time | ✅ | Last observed flood used only after acquisition + 24 h (`persistence_features`) |
-| Forecasts at 6, 12, 24, 48, 72 h with valid timestamps | ⏳ | `config.yaml` `horizons_h`; `issue_time` / `valid_time` columns in the predictions |
-| Location-based likelihood maps | ⏳ | Predicted layers in `outputs/demo/flood_map.html`; figures in `outputs/prediction/` |
-| Evaluation against later observations, compared with a baseline | ⏳ | 2024 hold-out vs Sentinel-1 labels; 3 baselines (persistence, climatology, rain rule): `outputs/prediction/metrics_2024.csv` |
-| Uncertainty, leakage and limitations | ⏳ | Leakage ✅ (`tests/test_leakage.py`); discussion in `docs/phase3_prediction.md` ⏳ |
+| Forecasts at 6, 12, 24, 48, 72 h with valid timestamps | ✅ | `config.yaml` `horizons_h`; `issue_time` / `valid_time` on every prediction; map layer names "issued I → valid V" |
+| Location-based likelihood maps | ✅ | Five PREDICTED layers in `outputs/demo/flood_map.html`; `outputs/prediction/likelihood_2024-07-11.png` |
+| Evaluation against later observations, compared with a baseline | ✅ | 2024 hold-out vs Sentinel-1 labels; beats persistence, climatology and a rain rule at every horizon: `outputs/prediction/metrics_2024.csv`, `pr_auc_by_horizon.png` |
+| Uncertainty, leakage and limitations | ✅ | Leakage: `tests/test_leakage.py`; reliability curve and scene-block bootstrap CIs (`outputs/prediction/reliability.png`, `bootstrap_pr_auc_2024.csv`); `docs/phase3_prediction.md` §5–6 |
 
 ## Phase 4: Integrated demo and final submission (10 pts)
 
@@ -65,7 +65,7 @@ Status: ✅ done · ⏳ in progress · ⚠️ partially met, with the limitation
 |---|---|---|
 | End-to-end notebook / CLI / light UI | ✅ | CLI `python -m floodintel <step>`; `notebooks/demo.ipynb` (runs from committed outputs) |
 | Shows issue and valid time; observed and predicted distinct | ✅ | `outputs/demo/flood_map.html` layer names and legend |
-| Report | ⏳ | `docs/report.pdf` |
+| Report | ✅ | `docs/report/report.pdf` (LaTeX source alongside) |
 | Repo with setup, dependencies, data-access and config instructions | ✅ | `README.md`, `requirements.txt` (pinned), `config.yaml`, `docs/data_readiness.md` (accounts) |
 | Video | ⏳ | link in `README.md` |
 

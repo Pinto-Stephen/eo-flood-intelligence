@@ -4,7 +4,7 @@
 
 \title{EO Flood Intelligence: Sentinel-1 Flood Detection and 72-Hour Flood-Likelihood Prediction for Central Assam}
 \renewcommand{\frshorttitle}{EO Flood Intelligence \textbar\ Assam 2024}
-\newcommand{\frversion}{Draft v0.4 \textbar\ 11 December 2026}
+\newcommand{\frversion}{Draft v0.5 \textbar\ 11 December 2026}
 
 \begin{document}
 
@@ -46,10 +46,10 @@ Every model input is used only after the time it would have been available in pr
 \begin{minipage}[t]{0.235\linewidth}\keyfigure{1{,}833\,km$^2$}{new flooding observed\\11 Jul 2024}\end{minipage}\hfill
 \begin{minipage}[t]{0.235\linewidth}\keyfigure{0.97}{precision vs same-day\\Sentinel-2 water}\end{minipage}\hfill
 \begin{minipage}[t]{0.235\linewidth}\keyfigure{90}{Sentinel-1 scenes\\used as labels}\end{minipage}\hfill
-\begin{minipage}[t]{0.235\linewidth}\keyfigure{\tbd{x}}{PR-AUC at +24\,h\\(2024 hold-out)}\end{minipage}
+\begin{minipage}[t]{0.235\linewidth}\keyfigure{0.65}{PR-AUC at +24\,h vs 0.53\\for persistence (2024)}\end{minipage}
 \medskip
 
-\noindent The detector is precise but conservative. It misses flooded vegetation, and it confuses exposed sandbars with water during recession (\cref{subsec:val}). The predictor is trained on the 2023 and 2025 monsoons and tested on 2024, against persistence, climatology and a rain rule (\cref{subsec:results}).
+\noindent The detector is precise but conservative. It misses flooded vegetation, and it confuses exposed sandbars with water during recession (\cref{subsec:val}). The predictor is trained on the 2023 and 2025 monsoons and tested on 2024, against persistence, climatology and a rain rule. It beats all three at every horizon from 6 to 72\,h (\cref{find:skill}).
 
 \newpage
 {\sffamily\fontsize{20}{24}\selectfont\bfseries\color{frNavy}Contents}\par\vspace{4pt}
@@ -267,12 +267,58 @@ The model is histogram gradient-boosted trees~\cite{sklearn}, one model covering
 Every decision threshold is chosen on out-of-fold training predictions, training on one monsoon and predicting the other, so 2024 influences no choice.
 
 \subsection{Results on the 2024 hold-out}\label{subsec:results}
-\tbd{Table: PR-AUC, Brier and F1 by horizon for the model and the three baselines.}
+The 2024 monsoon gives 34 Sentinel-1 scenes from 5~June to 28~September, or 400{,}581 cell-times per horizon. Of these, 9.0\,\% are flooded, so a forecast with no skill scores a PR-AUC of 0.09. \Cref{tab:skill} and \cref{fig:skill} compare the model with the baselines.
 
-\tbd{Figure: likelihood maps for 11 Jul 2024 at +24\,h and +72\,h beside the observed outcome.}
+\begin{table}[H]
+\centering\small
+\caption{Skill on the held-out 2024 monsoon. PR-AUC for each method; \emph{Gain vs persist.} is the 95\,\% paired scene-block bootstrap interval of the model's PR-AUC minus persistence's. F1, precision and recall are for the model at the threshold chosen on the training years.}
+\label{tab:skill}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}l c c c c c c@{}}
+\toprule
+\headrow \thead{Horizon} & \thead{Model} & \thead{Persist.} & \thead{Climat.} & \thead{Rain rule} & \thead{Gain vs persist.} & \thead{F1 (P\,/\,R)} \\
+\midrule
++6\,h  & \textbf{0.647} & 0.531 & 0.418 & 0.149 & +0.075 to +0.166 & 0.59 (0.51\,/\,0.70) \\
++12\,h & \textbf{0.656} & 0.531 & 0.418 & 0.130 & +0.091 to +0.170 & 0.59 (0.52\,/\,0.70) \\
++24\,h & \textbf{0.648} & 0.531 & 0.418 & 0.140 & +0.082 to +0.163 & 0.59 (0.52\,/\,0.68) \\
++48\,h & \textbf{0.612} & 0.482 & 0.418 & 0.133 & +0.098 to +0.167 & 0.56 (0.49\,/\,0.66) \\
++72\,h & \textbf{0.606} & 0.482 & 0.418 & 0.137 & +0.095 to +0.157 & 0.55 (0.48\,/\,0.65) \\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.78\linewidth]{prediction/pr_auc_by_horizon.png}
+\caption{PR-AUC by forecast horizon on the 2024 hold-out. The dotted line is the no-skill level.}
+\label{fig:skill}
+\end{figure}
+
+\begin{keyfinding}\label{find:skill}
+The model beats persistence, climatology and the rain rule at every horizon. Its margin over persistence, the strongest baseline, is +0.08 to +0.17 PR-AUC, and the paired bootstrap interval excludes zero at all five horizons. Skill falls only slowly with lead time, from 0.65 at 6--24\,h to 0.61 at 48--72\,h.
+\end{keyfinding}
+
+Persistence scores the same at 6, 12 and 24\,h because a Sentinel-1 label becomes usable 24\,h after acquisition and passes are about two days apart: for any horizon up to 24\,h, the latest usable scene is the same one. Rain alone barely beats no skill. It says when water arrives, not where it stands.
+
+\Cref{fig:likelihood} shows one valid time, 11~July~2024 11:57\,UTC. The forecasts issued 72\,h and 24\,h ahead place the flooding in the same floodplain belts as the observation. They are broader than the observed extent, as a precision of about 0.5 implies.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{prediction/likelihood_2024-07-11.png}
+\caption{\observed\ flood fraction on 11~July~2024 (left) beside the \predicted\ likelihood issued 72\,h (centre) and 24\,h (right) ahead. Grey: not imaged. Predictions are experimental.}
+\label{fig:likelihood}
+\end{figure}
 
 \subsection{Uncertainty}\label{subsec:uncertainty}
-\tbd{Reliability curve; scene-block bootstrap confidence intervals.} GFS and GloFAS enter as single deterministic runs, so weather-forecast spread is not propagated. The likelihood is the model's uncertainty given those runs, not the full forecast uncertainty.
+The predicted likelihoods are well calibrated: in ten quantile bins per horizon, the observed flooded fraction lies on the diagonal (\cref{fig:reliability}). A likelihood of 0.2 means about one cell in five of that kind was flooded. Sampling uncertainty comes from resampling whole scenes 200 times, because cells within a scene are correlated. The model's PR-AUC interval is about $\pm$0.06 at every horizon, for example 0.59--0.70 at +24\,h.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.48\linewidth]{prediction/reliability.png}
+\caption{Reliability of the predicted likelihood on the 2024 hold-out, by horizon.}
+\label{fig:reliability}
+\end{figure}
+
+GFS and GloFAS enter as single deterministic runs, so weather-forecast spread is not propagated. The likelihood is the model's uncertainty given those runs, not the full forecast uncertainty.
 
 \subsection{Limitations}\label{subsec:predlimits}
 \begin{limitation}
@@ -284,7 +330,21 @@ Labels exist only at satellite passes (about 00 or 12\,UTC, every few days), so 
 
 % =====================================================================
 \section{Exposure}\label{sec:exposure}
-\tbd{Built-up and cropland area (ESA WorldCover) inside the observed 11 July flood and inside high-likelihood predicted cells.}
+ESA WorldCover~2021 gives a first estimate of what the flooding touched on 11~July~2024 (\cref{tab:exposure}). Cropland is 71\,\% of the observed new flood. The observed built-up area is near zero partly because radar misses flooding among buildings, where walls brighten the return instead of darkening it. The predicted figures count whole 960\,m cells above the decision threshold, so they are an upper bound.
+
+\begin{table}[H]
+\centering\small
+\caption{Exposure on 11~July~2024 (ESA WorldCover~2021 classes 40 cropland and 50 built-up).}
+\label{tab:exposure}
+\begin{tabularx}{\linewidth}{@{}L r r r@{}}
+\toprule
+\headrow \thead{Layer} & \thead{Area (km$^2$)} & \thead{Cropland (km$^2$)} & \thead{Built-up (km$^2$)} \\
+\midrule
+\observed\ new flood, Sentinel-1 (30\,m) & 1{,}833 & 1{,}309 & 0.3 \\
+\predicted\ +24\,h, cells above threshold (960\,m) & 4{,}921 & 2{,}950 & 60 \\
+\bottomrule
+\end{tabularx}
+\end{table}
 
 % =====================================================================
 \section{Demonstration and reproducibility}\label{sec:demo}
@@ -314,7 +374,9 @@ Every step in \cref{tab:cli} regenerates its outputs from the open sources. \cod
 
 % =====================================================================
 \section{Conclusions}\label{sec:conclusions}
-\tbd{Final conclusions after the prediction results.} Sentinel-1 change detection with a per-orbit dry-season reference maps monsoon flooding in the Brahmaputra valley with high precision (\cref{find:precise}). Its main weaknesses, flooded vegetation and exposed sandbars (\cref{find:sandbars}), are diagnosed and documented.
+Sentinel-1 change detection with a per-orbit dry-season reference maps monsoon flooding in the Brahmaputra valley with high precision (\cref{find:precise}). Its main weaknesses, flooded vegetation and exposed sandbars (\cref{find:sandbars}), are diagnosed and documented.
+
+Using those detections as labels, a gradient-boosted model fed only with data available at the issue time forecasts flood likelihood 6 to 72\,h ahead. On the held-out 2024 monsoon it beats persistence, climatology and a rain rule at every horizon, and its likelihoods are calibrated (\cref{find:skill}). The forecasts inherit the detector's blind spots and use single deterministic weather runs. The next steps are flooded-vegetation detection from VH and coherence, ensemble GFS and GloFAS inputs, and more monsoons as the GloFAS archive grows.
 
 % =====================================================================
 \appendix
