@@ -14,6 +14,7 @@ monsoons:                            # train / test split by year
   test: [["2024-06-01", "2024-09-30"]]
 
 horizons_h: [6, 12, 24, 48, 72]
+glofas_leads_h: [24, 48, 72, 96]       # 24 h means ending at issue+lead; 96 h covers 72 h horizons that end late in a day
 
 paths:
   data: data
@@ -30,3 +31,18 @@ samples:                             # Phase 1 readiness sample (python -m flood
   smap_day: "2024-07-02"               # PM pass covers 95% of the AOI (3 Jul has no pass)
   glofas_issue: "2024-07-01"
   glofas_leads_h: [24, 48, 72]
+
+detection:                           # Phase 2 (python -m floodintel detect)
+  resolution_m: 30                   # matches DEM / JRC native grid
+  dry_season: ["02-01", "04-30"]     # per-year dry-season reference window (Feb-Apr of the event's year)
+  drop_db: -2.0                      # flood needs VV at least 2 dB darker than the dry-season median (sensitivity: outputs/evaluation)
+  perm_occurrence: 80                # JRC occurrence >= 80% -> permanent water
+  max_slope_deg: 10                  # slope on a 90 m-smoothed DEM; steeper terrain masked (layover / shadow)
+  max_elevation_m: 150               # floodplain lies at 40-80 m, rising to ~130 m towards Bhutan; higher = hills
+  events:                            # [date, relative orbit]
+    - ["2024-06-29", 41]             # rising limb of the July wave, ~95% of AOI
+    - ["2024-07-04", 114]            # near the peak, western third of AOI
+    - ["2024-07-11", 41]             # recession
+  validation:                        # S1 date, orbit, Sentinel-2 date: independent optical reference
+    - ["2023-09-03", 41, "2023-09-03"]   # same day, 94% AOI overlap, 11-23% cloud per tile
+    - ["2024-09-21", 41, "2024-09-22"]   # test year, 1 day apart, 44% AOI overlap

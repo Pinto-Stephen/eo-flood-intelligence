@@ -128,7 +128,7 @@ def account_samples(cfg, data):
     issue = pd.Timestamp(sc["glofas_issue"])
     p = data / "glofas" / f"glofas_{issue:%Y%m%d}.nc"
     if not p.exists():
-        fetch.glofas_forecast(issue, sc["glofas_leads_h"], bbox, p)
+        fetch.glofas_forecast([issue], sc["glofas_leads_h"], bbox, p)
     with xr.open_dataset(p) as d:
         q = d["avg_dis"].squeeze()
         leads = [int(x / np.timedelta64(1, "h")) for x in d.forecast_period.values]
