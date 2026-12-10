@@ -1,0 +1,32 @@
+# EO Flood Intelligence: Assam (Brahmaputra) flood detection and 72 h flood-likelihood prototype
+
+An open-data prototype for central Assam, India (Barpeta, Nalbari, Morigaon, Nagaon). It does two things:
+1. detects flood inundation from **Sentinel-1 SAR** (with Sentinel-2 as complementary evidence);
+2. estimates **flood likelihood 6–72 h ahead** from rainfall observations and forecasts, river-discharge forecasts, soil moisture and terrain.
+
+> Predictions are experimental research outputs. They are **not** official flood warnings or operational forecasts.
+
+## Setup
+```bash
+python -m venv .venv
+.venv/Scripts/activate        # Windows; use `source .venv/bin/activate` on Linux/macOS
+pip install -r requirements.txt
+pip install -e .
+```
+
+## Run
+```bash
+python -m floodintel scenes   # list Sentinel-1/2 scenes for the configured AOI and windows
+```
+
+## Repository layout
+| Path | Contents |
+|---|---|
+| `config.yaml` | AOI, dates, horizons, paths |
+| `src/floodintel/` | pipeline code (CLI: `python -m floodintel <step>`) |
+| `docs/` | data inventory, readiness note, report |
+| `outputs/` | small result files (tables, figures, vector layers) |
+| `data/` | local cache (git-ignored) |
+
+## License
+Code: MIT (see `LICENSE`). Data remain under their providers' licences; see `docs/data_inventory.md`.

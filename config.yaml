@@ -1,0 +1,20 @@
+# Study area: central Assam, Brahmaputra floodplain (Barpeta, Nalbari, Morigaon, Nagaon)
+aoi:
+  name: assam_central
+  bbox: [90.5, 25.9, 92.5, 26.9]   # lon_min, lat_min, lon_max, lat_max (EPSG:4326)
+crs: EPSG:32646                     # UTM 46N, metric processing grid
+
+event:                               # main evaluation event (test year)
+  name: assam_2024_monsoon
+  dry_reference: ["2024-02-01", "2024-04-30"]   # pre-event S1 baseline window
+  window: ["2024-05-25", "2024-09-30"]
+
+monsoons:                            # train / test split by year
+  train: [["2023-07-26", "2023-09-30"], ["2025-06-01", "2025-09-30"]]
+  test: [["2024-06-01", "2024-09-30"]]
+
+horizons_h: [6, 12, 24, 48, 72]
+
+paths:
+  data: data
+  outputs: outputs

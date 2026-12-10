@@ -1,0 +1,14 @@
+.venv/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.pytest_cache/
+data/
+*.tif
+!outputs/**/*.tif
+.env
+.netrc
+_netrc
+.cdsapirc
+*.key
+*.egg-info/
