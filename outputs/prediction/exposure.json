@@ -1,0 +1,16 @@
+{
+  "observed": {
+    "date": "2024-07-11",
+    "flood_km2": 1833.3,
+    "builtup_km2": 0.3,
+    "cropland_km2": 1309.4
+  },
+  "predicted_24h": {
+    "valid_time": "2024-07-11 11:57:28.343272",
+    "cells_above_threshold": 5340,
+    "area_km2": 4921.3,
+    "builtup_km2": 60.0,
+    "cropland_km2": 2949.6
+  },
+  "note": "ESA WorldCover 2021: 50 built-up, 40 cropland. Predicted exposure sums 960 m cells above the decision threshold."
+}

@@ -104,3 +104,153 @@ def run(cfg):
         )
     )
     return metrics
+
+
+# ---------------------------------------------------------------- evidence: figures, uncertainty, exposure
+def _scene_bootstrap_ap(valid, y, scores, n_boot=200, seed=0):
+    """95 % interval of average precision, resampling whole scenes (cells within a scene are correlated)."""
+    rng = np.random.default_rng(seed)
+    scenes = np.unique(valid)
+    idx = {s: np.where(valid == s)[0] for s in scenes}
+    out = {k: [] for k in scores}
+    for _ in range(n_boot):
+        rows = np.concatenate([idx[s] for s in rng.choice(scenes, len(scenes))])
+        if y[rows].sum() == 0:
+            continue
+        for k, p in scores.items():
+            out[k].append(average_precision_score(y[rows], p[rows]))
+    if len(out) == 2:  # paired difference: both scored on the same resampled scenes
+        a_, b_ = out.values()
+        out["diff"] = np.subtract(a_, b_)
+    return {k: np.percentile(v, [2.5, 97.5]) for k, v in out.items()}
+
+
+def evidence(cfg):
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    import xarray as xr
+    from sklearn.calibration import calibration_curve
+
+    from . import fetch
+
+    out = Path(cfg["paths"]["outputs"]) / "prediction"
+    data = Path(cfg["paths"]["data"])
+    metrics = pd.read_csv(out / "metrics_2024.csv")
+    info = json.loads((out / "model_info.json").read_text())
+    preds = pd.read_pickle(data / "features" / "predictions_2024.pkl")
+    table = load(cfg)
+    test = table[table.split == "test"].reset_index(drop=True)
+    assert len(test) == len(preds)
+    _, b_test = baselines(table[table.split == "train"], test)
+    colors = dict(model="#E66100", persistence="#13246E", climatology="#6F8CF8", rain_rule="#6FC4A0")
+
+    # 1. skill by horizon
+    fig, ax = plt.subplots(figsize=(7.5, 4.2))
+    for meth, g in metrics.groupby("method"):
+        ax.plot(g.horizon_h, g.pr_auc, marker="o", lw=2.4 if meth == "model" else 1.6, color=colors[meth], label=meth.replace("_", " "))
+    ax.plot(metrics.horizon_h.unique(), metrics.groupby("horizon_h").base_rate.first(), ls=":", color="grey", label="base rate (no skill)")
+    ax.set(xlabel="forecast horizon (h)", ylabel="PR-AUC on 2024 hold-out", xticks=cfg["horizons_h"], ylim=(0, None))
+    ax.legend(frameon=False, fontsize=9, loc="lower right", bbox_to_anchor=(1, 0.2), ncol=2)
+    ax.spines[["top", "right"]].set_visible(False)
+    fig.tight_layout()
+    fig.savefig(out / "pr_auc_by_horizon.png", dpi=150)
+    plt.close(fig)
+
+    # 2. reliability
+    fig, ax = plt.subplots(figsize=(4.6, 4.2))
+    for h in cfg["horizons_h"]:
+        sel = preds.horizon_h == h
+        fy, fx = calibration_curve(preds.flooded[sel], preds.p_flood[sel], n_bins=10, strategy="quantile")
+        ax.plot(fx, fy, marker=".", label=f"+{h} h")
+    ax.plot([0, 1], [0, 1], ls=":", color="grey")
+    ax.set(xlabel="predicted likelihood", ylabel="observed flooded fraction", xlim=(0, 1), ylim=(0, 1))
+    ax.legend(frameon=False, fontsize=8)
+    ax.spines[["top", "right"]].set_visible(False)
+    fig.tight_layout()
+    fig.savefig(out / "reliability.png", dpi=150)
+    plt.close(fig)
+
+    # 3. scene-block bootstrap intervals
+    rows = []
+    for h in cfg["horizons_h"]:
+        sel = (test.horizon_h == h).to_numpy()
+        ci = _scene_bootstrap_ap(
+            test.valid_time.to_numpy()[sel],
+            test.flooded.to_numpy()[sel],
+            dict(model=preds.p_flood.to_numpy()[sel], persistence=b_test["persistence"][sel]),
+        )
+        rows.append(
+            dict(
+                horizon_h=h,
+                model_lo=ci["model"][0],
+                model_hi=ci["model"][1],
+                persistence_lo=ci["persistence"][0],
+                persistence_hi=ci["persistence"][1],
+                diff_lo=ci["diff"][0],
+                diff_hi=ci["diff"][1],
+            )
+        )
+    pd.DataFrame(rows).round(3).to_csv(out / "bootstrap_pr_auc_2024.csv", index=False)
+
+    # 4. likelihood maps for the demo scene
+    lab = xr.open_dataset(data / "labels" / "labels.nc").load()
+    vt = preds.valid_time.unique()
+    target = vt[np.argmin(abs(pd.to_datetime(vt) - pd.Timestamp(cfg["demo"]["valid_time"])))]
+    sub = preds[preds.valid_time == target]
+    shape = (lab.sizes["y"], lab.sizes["x"])
+    ext = np.array([lab.x.min(), lab.x.max(), lab.y.min(), lab.y.max()]) / 1000
+
+    def grid(col, g):
+        a = np.full(shape, np.nan)
+        a[g.cell_y, g.cell_x] = g[col]
+        return a
+
+    panels = [("OBSERVED flood fraction", grid("flood_frac", sub[sub.horizon_h == 24]), "Reds")]
+    for h in (72, 24):
+        g = sub[sub.horizon_h == h]
+        panels.append((f"PREDICTED +{h} h (issued {g.issue_time.iloc[0]:%d %b %H:%M})", grid("p_flood", g), "Oranges"))
+    fig, axs = plt.subplots(1, 3, figsize=(13, 3.0), layout="constrained")
+    for ax, (title, a, cmap) in zip(axs, panels, strict=True):
+        ax.set_facecolor("#DADDE6")
+        im = ax.imshow(a, extent=ext, cmap=cmap, vmin=0, vmax=1, interpolation="nearest")
+        ax.set_title(title, fontsize=10, loc="left")
+        ax.set_xticks([])
+        ax.set_yticks([])
+    fig.colorbar(im, ax=axs, shrink=0.8, label="fraction / likelihood")
+    fig.suptitle(f"Valid time {pd.Timestamp(target):%d %b %Y %H:%M} UTC (2024 hold-out). Predictions are experimental.", fontsize=11)
+    fig.savefig(out / f"likelihood_{pd.Timestamp(target):%Y-%m-%d}.png", dpi=150, bbox_inches="tight")
+    plt.close(fig)
+
+    # 5. exposure: built-up and cropland inside observed (30 m) and predicted (+24 h, above threshold) flooding
+    date, orbit = cfg["detection"]["events"][-1]
+    classes = fetch.read_raster(data / "detection" / f"flood_classes_{date}_o{orbit}.tif")
+    wc = fetch.load("worldcover", cfg, "2000-01-01", "2030-01-01", cfg["detection"]["resolution_m"])["map"].isel(time=-1)
+    wc = wc.rio.write_crs(cfg["crs"]).rio.reproject_match(classes).values
+    px = cfg["detection"]["resolution_m"] ** 2 / 1e6
+    flood = classes.values == 2
+    g24 = sub[sub.horizon_h == 24].merge(
+        test[["valid_time", "horizon_h", "cell_y", "cell_x", "frac_builtup", "frac_cropland"]],
+        on=["valid_time", "horizon_h", "cell_y", "cell_x"],
+    )
+    hot = g24[g24.p_flood >= info["threshold"]]
+    cell_km2 = (cfg["labels"]["resolution_m"] * cfg["labels"]["cell_factor"]) ** 2 / 1e6
+    exposure = dict(
+        observed=dict(
+            date=date,
+            flood_km2=round(float(flood.sum() * px), 1),
+            builtup_km2=round(float((flood & (wc == 50)).sum() * px), 2),
+            cropland_km2=round(float((flood & (wc == 40)).sum() * px), 1),
+        ),
+        predicted_24h=dict(
+            valid_time=str(pd.Timestamp(target)),
+            cells_above_threshold=len(hot),
+            area_km2=round(len(hot) * cell_km2, 1),
+            builtup_km2=round(float(hot.frac_builtup.sum() * cell_km2), 2),
+            cropland_km2=round(float(hot.frac_cropland.sum() * cell_km2), 1),
+        ),
+        note="ESA WorldCover 2021: 50 built-up, 40 cropland. Predicted exposure sums 960 m cells above the decision threshold.",
+    )
+    (out / "exposure.json").write_text(json.dumps(exposure, indent=2))
+    return exposure
