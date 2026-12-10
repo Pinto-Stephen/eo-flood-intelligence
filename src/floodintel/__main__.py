@@ -5,7 +5,7 @@ from pathlib import Path
 
 import yaml
 
-from . import detect, evaluate, fetch, samples
+from . import detect, evaluate, fetch, labels, samples
 
 
 def cmd_scenes(cfg):
@@ -50,6 +50,29 @@ def cmd_sensitivity(cfg):
     print(evaluate.sensitivity(cfg))
 
 
+def cmd_labels(cfg):
+    print(labels.build(cfg))
+
+
+def cmd_met(cfg):
+    """IMERG daily rain and SMAP soil moisture for every monsoon window plus a lead-in for antecedent features."""
+    from concurrent.futures import ProcessPoolExecutor
+
+    import pandas as pd
+
+    jobs = []
+    for start, end in cfg["monsoons"]["train"] + cfg["monsoons"]["test"]:
+        for day in pd.date_range(pd.Timestamp(start) - pd.Timedelta(days=cfg["features"]["lead_in_days"]), end, freq="D"):
+            for product in fetch.MET:
+                dest = Path(cfg["paths"]["data"]) / "met" / product / f"{day:%Y%m%d}.npz"
+                if not dest.exists():
+                    jobs.append((product, f"{day:%Y-%m-%d}", cfg["aoi"]["bbox"], dest))
+    print(f"{len(jobs)} product-days to fetch")
+    with ProcessPoolExecutor(cfg["features"]["met_workers"]) as ex:
+        for msg in ex.map(fetch.met_job, jobs):
+            print(msg, flush=True)
+
+
 STEPS = {
     "scenes": cmd_scenes,
     "sample": cmd_sample,
@@ -57,6 +80,8 @@ STEPS = {
     "detect": cmd_detect,
     "validate": cmd_validate,
     "sensitivity": cmd_sensitivity,
+    "labels": cmd_labels,
+    "met": cmd_met,
 }
 
 

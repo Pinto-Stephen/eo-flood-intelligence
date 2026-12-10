@@ -228,3 +228,52 @@ def smap_subset(sm, bbox):
     lat, lon = ease2_m09_axes()
     out = sm[np.ix_((lat >= s) & (lat <= n), (lon >= w) & (lon <= e))].astype("float64")
     return np.where(out < 0, np.nan, out)
+
+
+# ---- streamed daily meteorology (only the AOI chunks are read; files are 30-660 MB globally) ----
+MET = {  # product -> (Earthdata short name, version)
+    "imerg": ("GPM_3IMERGDL", "07"),  # IMERG Late daily precipitation (mm/day)
+    "smap": ("SPL3SMP_E", "006"),  # SMAP L3 Enhanced soil moisture (m3/m3), AM and PM passes
+}
+
+
+def met_day(product, day, bbox, dest):
+    """Stream one day of IMERG or SMAP, cut to the bbox, save as a small .npz; returns the path (None if no granule)."""
+    import earthaccess
+    import h5py
+
+    short_name, version = MET[product]
+    for attempt in range(4):
+        try:
+            earthaccess.login(strategy="netrc")
+            res = earthaccess.search_data(short_name=short_name, version=version, temporal=(day, day))
+            break
+        except requests.RequestException:
+            if attempt == 3:
+                raise
+            time.sleep(10 * (attempt + 1))
+    if not res:
+        return None
+    with earthaccess.open(res[:1])[0] as f, h5py.File(f) as h:
+        if product == "imerg":
+            arr, _ = imerg_subset(h["precipitation"][0], h["lat"][:], h["lon"][:], bbox)
+            out = dict(precip_mm=arr.astype("float32"))
+        else:
+            lat, lon = ease2_m09_axes()
+            r = np.where((lat >= bbox[1]) & (lat <= bbox[3]))[0]
+            c = np.where((lon >= bbox[0]) & (lon <= bbox[2]))[0]
+            am = h["Soil_Moisture_Retrieval_Data_AM/soil_moisture"][r[0] : r[-1] + 1, c[0] : c[-1] + 1]
+            pm = h["Soil_Moisture_Retrieval_Data_PM/soil_moisture_pm"][r[0] : r[-1] + 1, c[0] : c[-1] + 1]
+            out = dict(sm_am=np.where(am < 0, np.nan, am).astype("float32"), sm_pm=np.where(pm < 0, np.nan, pm).astype("float32"))
+    Path(dest).parent.mkdir(parents=True, exist_ok=True)
+    np.savez_compressed(dest, **out)
+    return Path(dest)
+
+
+def met_job(args):
+    """Process-pool wrapper for met_day: one failed day must not stop the season (rerun retries missing days)."""
+    product, day, bbox, dest = args
+    try:
+        return f"{product} {day}: {met_day(product, day, bbox, dest)}"
+    except Exception as e:
+        return f"{product} {day}: FAILED {type(e).__name__}: {e}"

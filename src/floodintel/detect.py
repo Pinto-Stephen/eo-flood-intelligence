@@ -4,6 +4,7 @@ Classes in the output raster:
     0 dry land, 1 pre-event / permanent water, 2 flood (new water), 3 masked (steep terrain), 255 no data.
 """
 
+import functools
 import json
 from pathlib import Path
 
@@ -108,23 +109,37 @@ def dry_reference(cfg, orbit, res, year):
     return pre, dates
 
 
-def detect(cfg, date, orbit, res=None):
-    """Detect flooding on `date` (YYYY-MM-DD) from one S1 orbit; writes raster, polygons, stats and a figure."""
+@functools.cache
+def _static(bbox, crs, res):
+    """JRC occurrence and the hill mask inputs on the processing grid (loaded once per resolution)."""
+    cfg = {"aoi": {"bbox": list(bbox)}, "crs": crs}
+    jrc = fetch.load("jrc", cfg, "2000-01-01", "2030-01-01", res).occurrence.isel(time=-1)
+    dem = fetch.load("dem", cfg, "2000-01-01", "2030-01-01", res).data.isel(time=-1)
+    return jrc.where(jrc <= 100).values, dem.values
+
+
+def classify_scene(cfg, date, orbit, res):
+    """Class map for one S1 scene (date, relative orbit). Returns (classes, event DataArray, threshold, dry dates)."""
     dc = cfg["detection"]
-    res = res or dc["resolution_m"]
     ev_items = s1_items(cfg, date, date, orbit)
     if not ev_items:
         raise ValueError(f"orbit {orbit}: no scenes on {date}")
     pre, dry_dates = dry_reference(cfg, orbit, res, int(date[:4]))
     event = vv_db(cfg, ev_items, res).isel(time=0)
+    # cached reference rasters are on the same grid; only float noise in the coordinates can differ
     pre = pre.rio.reproject_match(event) if pre.shape != event.shape else pre.assign_coords(x=event.x, y=event.y)
-    jrc = fetch.load("jrc", cfg, "2000-01-01", "2030-01-01", res).occurrence.isel(time=-1)
-    dem = fetch.load("dem", cfg, "2000-01-01", "2030-01-01", res).data.isel(time=-1)
-    jrc = jrc.where(jrc <= 100).values
-
-    hills = terrain_mask(dem.values, res, dc["max_elevation_m"], dc["max_slope_deg"])
+    jrc, dem = _static(tuple(cfg["aoi"]["bbox"]), cfg["crs"], res)
+    hills = terrain_mask(dem, res, dc["max_elevation_m"], dc["max_slope_deg"])
     thr = water_threshold(event.values, np.nan_to_num(jrc) >= 90, (np.nan_to_num(jrc) == 0) & ~hills)
     classes = classify(pre.values, event.values, jrc, hills, thr, dc["drop_db"], dc["perm_occurrence"])
+    return classes, event, pre, thr, dry_dates
+
+
+def detect(cfg, date, orbit, res=None):
+    """Detect flooding on `date` (YYYY-MM-DD) from one S1 orbit; writes raster, polygons, stats and a figure."""
+    dc = cfg["detection"]
+    res = res or dc["resolution_m"]
+    classes, event, pre, thr, dry_dates = classify_scene(cfg, date, orbit, res)
 
     tag = f"{date}_o{orbit}" + ("" if res == dc["resolution_m"] else f"_{res}m")
     out, data = Path(cfg["paths"]["outputs"]) / "detection", Path(cfg["paths"]["data"]) / "detection"
