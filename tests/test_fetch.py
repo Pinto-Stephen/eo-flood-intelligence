@@ -1,6 +1,7 @@
 import numpy as np
 import xarray as xr
 
+from floodintel import fetch
 from floodintel.fetch import EASE2_M09, apcp_byte_range, ease2_m09_axes, imerg_subset, smap_subset, to_db
 
 IDX = """596:430912397:d=2024070100:APCP:surface:66-72 hour acc fcst:
@@ -44,3 +45,14 @@ def test_smap_subset_uses_fixed_ease2_grid():
     out = smap_subset(sm, [90.5, 25.9, 92.5, 26.9])
     assert out.shape == (r.size, c.size) == (12, 22)  # shape is fixed even when most cells are fill
     assert out[0, 0] == 0.4 and np.isnan(out).sum() == out.size - 1
+
+
+def test_met_job_times_out_instead_of_hanging(monkeypatch):
+    import time
+
+    monkeypatch.setattr(fetch, "met_day", lambda *a: time.sleep(5))
+    t = time.time()
+    msg = fetch.met_job(("smap", "2024-07-01", [0, 0, 1, 1], "x.npz"), timeout_s=0.2)
+    assert "FAILED timeout" in msg and time.time() - t < 2
+    monkeypatch.setattr(fetch, "met_day", lambda *a: 1 / 0)
+    assert "FAILED ZeroDivisionError" in fetch.met_job(("smap", "d", [0, 0, 1, 1], "x.npz"))

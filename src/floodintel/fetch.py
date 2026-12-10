@@ -270,10 +270,26 @@ def met_day(product, day, bbox, dest):
     return Path(dest)
 
 
-def met_job(args):
-    """Process-pool wrapper for met_day: one failed day must not stop the season (rerun retries missing days)."""
+def met_job(args, timeout_s=300):
+    """Process-pool wrapper for met_day with a wall-clock limit.
+
+    earthaccess builds its own HTTP session, so no socket timeout can be passed in; a stalled read once hung a
+    run for 35 min. The read runs in a daemon thread instead: if it is not done in `timeout_s` the day is reported
+    as failed and the worker moves on (a rerun retries missing days only)."""
+    import threading
+
     product, day, bbox, dest = args
-    try:
-        return f"{product} {day}: {met_day(product, day, bbox, dest)}"
-    except Exception as e:
-        return f"{product} {day}: FAILED {type(e).__name__}: {e}"
+    out = {}
+
+    def work():
+        try:
+            out["path"] = met_day(product, day, bbox, dest)
+        except Exception as e:
+            out["error"] = f"{type(e).__name__}: {e}"
+
+    t = threading.Thread(target=work, daemon=True)
+    t.start()
+    t.join(timeout_s)
+    if t.is_alive():
+        return f"{product} {day}: FAILED timeout after {timeout_s} s"
+    return f"{product} {day}: FAILED {out['error']}" if "error" in out else f"{product} {day}: {out['path']}"
