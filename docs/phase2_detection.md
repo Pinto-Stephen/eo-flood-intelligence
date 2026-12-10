@@ -42,7 +42,7 @@ Figures: `outputs/detection/flood_2024-06-29_o41.png`, `flood_2024-07-04_o114.pn
 
 ## Comparison with reference information
 ### Quantitative: independent Sentinel-2 water maps
-- **Reference:** Sentinel-2 L2A NDWI > 0. Cloud, cloud shadow and cirrus are removed with the scene classification layer (SCL).
+- **Reference:** Sentinel-2 L2A MNDWI = (B03 − B11)/(B03 + B11) > 0 (see the validation section for why not NDWI). Cloud, cloud shadow and cirrus are removed with the scene classification layer (SCL).
 - **Pairs:** chosen by searching every Sentinel-1/Sentinel-2 combination within ±1 day in the 2023–2025 monsoons for the largest overlap with the box.
 
 | Pair (S1 / S2) | Overlap evaluated | Layer | Precision | Recall | F1 | IoU |
