@@ -16,3 +16,4 @@ CLAUDE.md
 CLAUDE.local.md
 .claude/
 .dodsrc
+outputs/detection/*.geojson

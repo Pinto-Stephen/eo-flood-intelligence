@@ -1,0 +1,42 @@
+{
+ "date": "2024-09-21",
+ "orbit": 41,
+ "resolution_m": 30,
+ "s2_date": "2024-09-22",
+ "reference": "Sentinel-2 L2A MNDWI (B03, B11) > 0, SCL cloud/shadow masked",
+ "evaluated_km2": 8208.7,
+ "all_water": {
+  "tp": 298103,
+  "fp": 189433,
+  "fn": 187430,
+  "tn": 8445784,
+  "precision": 0.611,
+  "recall": 0.614,
+  "f1": 0.613,
+  "iou": 0.442,
+  "overall_accuracy": 0.959
+ },
+ "new_water_flood": {
+  "tp": 40962,
+  "fp": 102647,
+  "fn": 143897,
+  "tn": 8340175,
+  "precision": 0.285,
+  "recall": 0.222,
+  "f1": 0.249,
+  "iou": 0.142,
+  "overall_accuracy": 0.971
+ },
+ "points": {
+  "n": 500,
+  "tp": 149,
+  "fp": 101,
+  "fn": 4,
+  "tn": 246,
+  "precision": 0.596,
+  "recall": 0.974,
+  "f1": 0.739,
+  "iou": 0.587,
+  "overall_accuracy": 0.79
+ }
+}
