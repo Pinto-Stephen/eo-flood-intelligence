@@ -1,6 +1,6 @@
 """Phase 4 demo video: 1920x1080 slides and a flood-season animation rendered with matplotlib, joined with ffmpeg.
 
-Silent by design: narration can be recorded over it (docs/video_script.md). Needs ffmpeg: on PATH, or `pip install imageio-ffmpeg`.
+Silent by design: narration is recorded over it. Needs ffmpeg: on PATH, or `pip install imageio-ffmpeg`.
 """
 
 import json
@@ -20,7 +20,7 @@ from matplotlib.colors import ListedColormap  # noqa: E402
 
 NAVY, PERI, BLUE, INK, OBS, PRED = "#13246E", "#6F8CF8", "#3355F5", "#1C1C28", "#DC3220", "#E66100"
 W, H, DPI = 19.2, 10.8, 100
-# seconds per slide, timed to docs/video_script.md at ~110 words a minute plus a pause; change both together
+# seconds per slide, timed for narration at ~110 words a minute plus a pause
 PACE = dict(
     title=18,
     area=30,

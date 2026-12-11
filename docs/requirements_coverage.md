@@ -67,7 +67,7 @@ Status: ✅ done · ⏳ in progress · ⚠️ partially met, with the limitation
 | Shows issue and valid time; observed and predicted distinct | ✅ | `outputs/demo/flood_map.html` layer names and legend |
 | Report | ✅ | `docs/report/report.pdf` (LaTeX source alongside) |
 | Repo with setup, dependencies, data-access and config instructions | ✅ | `README.md`, `requirements.txt` (pinned), `config.yaml`, `docs/data_readiness.md` (accounts) |
-| Video | ✅ | `demo_video.mp4` in the submission ZIP (7:12; script `docs/video_script.md`) |
+| Video | ✅ | `demo_video.mp4` in the submission ZIP (7:37: narrated slides, then the code running) |
 
 ## Design and code quality (20 pts)
 

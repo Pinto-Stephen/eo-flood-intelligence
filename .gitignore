@@ -27,3 +27,4 @@ docs/report/*.out
 docs/report/*.toc
 outputs/video/
 .idea/
+docs/video_script.md
