@@ -27,7 +27,10 @@ python -m venv .venv
 .venv/Scripts/activate        # Windows; use `source .venv/bin/activate` on Linux/macOS
 pip install -r requirements.txt
 pip install -e .
+python -m ipykernel install --user --name eo-flood-intel --display-name "Python (eo-flood-intel)"
 ```
+The last line registers this environment as a Jupyter kernel. If PyCharm, VS Code or Jupyter reports a missing server or module
+for the notebook, pick the kernel **Python (eo-flood-intel)** or the interpreter `.venv`.
 
 ## Run
 ```bash
@@ -45,6 +48,7 @@ python -m floodintel train    # model + 3 baselines, 2024 hold-out metrics, figu
 python -m floodintel demo     # Phase 4: interactive map, OBSERVED and PREDICTED layers -> outputs/demo/flood_map.html
 python -m floodintel video    # silent demo slides -> outputs/video/ (needs ffmpeg on PATH, or `pip install imageio-ffmpeg`)
 pytest                        # unit checks
+jupyter lab notebooks/demo.ipynb  # the demo notebook in the browser (Run All; uses this environment)
 ```
 
 ## Documentation
