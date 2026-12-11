@@ -172,7 +172,7 @@ def run(cfg):
                     "Predictions are experimental, not official warnings",
                 ],
             ),
-            6,
+            7,
         )
     )
     seq.append(
@@ -188,7 +188,7 @@ def run(cfg):
                     "Open data only: Sentinel-1/2, DEM, JRC water, IMERG, GFS, GloFAS, SMAP",
                 ],
             ),
-            8,
+            12,
         )
     )
     for d, orb in cfg["detection"]["events"]:
@@ -202,10 +202,10 @@ def run(cfg):
                     o / "detection" / f"flood_{d}_o{orb}.png",
                     f"Reference · event · classes. New flood {stats['flood_km2']:,.0f} km² (red), pre-event water blue, hills grey.",
                 ),
-                6,
+                9,
             )
         )
-    seq += [(p, 0.5) for p in season_frames(cfg, frames)]
+    seq += [(p, 0.7) for p in season_frames(cfg, frames)]
     seq[-1] = (seq[-1][0], 3)
 
     val = json.loads((o / "evaluation" / "detection_vs_s2_2023-09-03_o41.json").read_text())
@@ -225,7 +225,7 @@ def run(cfg):
                 df,
                 "Precise but conservative: misses flooded vegetation; wet sandbars confuse it during recession.",
             ),
-            8,
+            9,
         )
     )
 
@@ -242,7 +242,7 @@ def run(cfg):
                     f"PR-AUC at +24 h: model {g[24, 'model']:.2f}, persistence {g[24, 'persistence']:.2f}, "
                     "no skill 0.09. Inputs only as available at issue time.",
                 ),
-                9,
+                12,
             )
         )
         for png in sorted((o / "prediction").glob("likelihood_*.png")):
@@ -255,7 +255,7 @@ def run(cfg):
                         png,
                         "Orange: predicted likelihood. Compare with the observed outcome.",
                     ),
-                    7,
+                    10,
                 )
             )
 
@@ -270,7 +270,7 @@ def run(cfg):
                     "Predictions are experimental, not official warnings",
                 ],
             ),
-            6,
+            13,
         )
     )
 
@@ -295,6 +295,8 @@ def run(cfg):
             "libx264",
             "-crf",
             "23",
+            "-t",
+            str(sum(s for _, s in seq)),  # the concat demuxer would otherwise hold the last slide twice
             str(mp4),
         ],
         check=True,
