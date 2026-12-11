@@ -6,6 +6,21 @@ An open-data prototype for central Assam, India (Barpeta, Nalbari, Morigaon, Nag
 
 > Predictions are experimental research outputs. They are **not** official flood warnings or operational forecasts.
 
+## At a glance
+| | |
+|---|---|
+| **Technical report** | [`docs/report/report.pdf`](docs/report/report.pdf) (20 pages) |
+| **Interactive map** | `outputs/demo/flood_map.html`: download and open in a browser. OBSERVED (Sentinel-1) and PREDICTED (experimental, "issued → valid") layers are kept separate |
+| **Notebook** | [`notebooks/demo.ipynb`](notebooks/demo.ipynb): all four phases from the committed results; runs offline in seconds |
+| **Demo video** | VIDEO_LINK |
+| **Spec coverage** | [`docs/requirements_coverage.md`](docs/requirements_coverage.md): every deliverable mapped to a file |
+
+Results (2024 monsoon held out; trained on 2023 and 2025):
+- **Detection:** 1,833 km² of new flooding on 11 Jul 2024. Against same-day Sentinel-2 (3 Sep 2023): precision 0.97, recall 0.64 for all water; flooded vegetation is the main miss.
+- **Prediction:** PR-AUC 0.61–0.66 from +6 h to +72 h, against 0.48–0.53 for persistence (the strongest baseline) and 0.09 for no skill. The paired bootstrap interval of the gain excludes zero at every horizon.
+- **New flooding:** among cells dry at the last satellite pass, the model ranks those that flood at about 7× chance. Persistence cannot do this.
+- **No leakage:** every input is used only after it would have been available at the issue time (`tests/test_leakage.py`).
+
 ## Setup
 ```bash
 python -m venv .venv
@@ -28,6 +43,7 @@ python -m floodintel met      # IMERG daily rain + SMAP soil moisture, AOI subse
 python -m floodintel features # leakage-checked feature table for 6/12/24/48/72 h -> data/features/table.pkl
 python -m floodintel train    # model + 3 baselines, 2024 hold-out metrics, figures, bootstrap CIs, exposure -> outputs/prediction/
 python -m floodintel demo     # Phase 4: interactive map, OBSERVED and PREDICTED layers -> outputs/demo/flood_map.html
+python -m floodintel video    # silent demo slides -> outputs/video/ (needs ffmpeg on PATH, or `pip install imageio-ffmpeg`)
 pytest                        # unit checks
 ```
 
