@@ -301,12 +301,12 @@ GROUPS = dict(
 )
 
 
-def oof_pr_auc(train, cols):
+def oof_pr_auc(train, cols, seed=0):
     """Leave-one-monsoon-out PR-AUC on the training years: never touches the 2024 test monsoon."""
     years = train.valid_time.dt.year.to_numpy()
     oof = np.zeros(len(train))
     for yr in np.unique(years):
-        m = fit(train.loc[years != yr, cols], train.loc[years != yr, "flooded"])
+        m = fit(train.loc[years != yr, cols], train.loc[years != yr, "flooded"], seed)
         oof[years == yr] = m.predict_proba(train.loc[years == yr, cols])[:, 1]
     return float(average_precision_score(train["flooded"], oof))
 
