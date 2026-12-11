@@ -92,28 +92,31 @@ def run(cfg):
             rows.append(dict(horizon_h=h, method=name) | scores(y, b_test[name][sel_te], thr, prob=name != "rain_rule"))
     metrics = pd.DataFrame(rows)
 
-    # changed cells: flooded state differs from the last observed pass, where persistence is right by construction elsewhere
-    changed_rows = []
-    prev_wet = test["prev_flood_frac"].to_numpy() > cfg["labels"]["flood_frac_min"]
-    changed = test["prev_flood_frac"].notna().to_numpy() & (prev_wet != (test["flooded"].to_numpy() == 1))
-    for h in cfg["horizons_h"]:
-        sel = changed & (test.horizon_h == h).to_numpy()
-        y = test.loc[sel, "flooded"].to_numpy()
-        for name, p in [("model", p_test)] + list(b_test.items()):
-            changed_rows.append(
-                dict(
-                    horizon_h=h,
-                    method=name,
-                    pr_auc=round(float(average_precision_score(y, p[sel])), 3),
-                    base_rate=round(float(y.mean()), 3),
-                    n=int(sel.sum()),
+    # conditional skill: onset = cells dry at the last pass (which of them flood?), recession = cells wet at the last
+    # pass (which stay flooded?). Pooling the two would score anything persistence-like backwards.
+    cond_rows = []
+    prev = test["prev_flood_frac"].to_numpy()
+    known, prev_wet = np.isfinite(prev), prev > cfg["labels"]["flood_frac_min"]
+    for case, mask in (("onset", known & ~prev_wet), ("recession", known & prev_wet)):
+        for h in cfg["horizons_h"]:
+            sel = mask & (test.horizon_h == h).to_numpy()
+            y = test.loc[sel, "flooded"].to_numpy()
+            for name, p in [("model", p_test)] + list(b_test.items()):
+                cond_rows.append(
+                    dict(
+                        case=case,
+                        horizon_h=h,
+                        method=name,
+                        pr_auc=round(float(average_precision_score(y, p[sel])), 3),
+                        base_rate=round(float(y.mean()), 3),
+                        n=int(sel.sum()),
+                    )
                 )
-            )
 
     out = Path(cfg["paths"]["outputs"]) / "prediction"
     out.mkdir(parents=True, exist_ok=True)
     metrics.to_csv(out / "metrics_2024.csv", index=False)
-    pd.DataFrame(changed_rows).to_csv(out / "metrics_changed_cells_2024.csv", index=False)
+    pd.DataFrame(cond_rows).to_csv(out / "metrics_onset_recession_2024.csv", index=False)
     models = Path(cfg["paths"]["data"]) / "models"
     models.mkdir(parents=True, exist_ok=True)
     joblib.dump(dict(model=model, features=cols, threshold=thr_model), models / f"model_{cfg['model']['tag']}.joblib")

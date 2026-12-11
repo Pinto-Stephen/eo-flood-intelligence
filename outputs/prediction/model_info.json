@@ -1,4 +1,6 @@
 {
+  "tag": "v1",
+  "table": "table.pkl",
   "features": [
     "horizon_h",
     "elev_m",

@@ -4,7 +4,7 @@
 
 \title{EO Flood Intelligence: Sentinel-1 Flood Detection and 72-Hour Flood-Likelihood Prediction for Central Assam}
 \renewcommand{\frshorttitle}{EO Flood Intelligence \textbar\ Assam 2024}
-\newcommand{\frversion}{Draft v0.5 \textbar\ 11 December 2026}
+\newcommand{\frversion}{Draft v0.6 \textbar\ 11 December 2026}
 
 \begin{document}
 
@@ -49,7 +49,7 @@ Every model input is used only after the time it would have been available in pr
 \begin{minipage}[t]{0.235\linewidth}\keyfigure{0.65}{PR-AUC at +24\,h vs 0.53\\for persistence (2024)}\end{minipage}
 \medskip
 
-\noindent The detector is precise but conservative. It misses flooded vegetation, and it confuses exposed sandbars with water during recession (\cref{subsec:val}). The predictor is trained on the 2023 and 2025 monsoons and tested on 2024, against persistence, climatology and a rain rule. It beats all three at every horizon from 6 to 72\,h (\cref{find:skill}).
+\noindent The detector is precise but conservative. It misses flooded vegetation, and it confuses exposed sandbars with water during recession (\cref{subsec:val}). The predictor is trained on the 2023 and 2025 monsoons and tested on 2024, against persistence, climatology and a rain rule. It beats all three at every horizon from 6 to 72\,h (\cref{find:skill}), and it predicts where \emph{new} flooding appears, at about seven times chance (\cref{find:onset}).
 
 \newpage
 {\sffamily\fontsize{20}{24}\selectfont\bfseries\color{frNavy}Contents}\par\vspace{4pt}
@@ -308,6 +308,58 @@ Persistence scores the same at 6, 12 and 24\,h because a Sentinel-1 label become
 \label{fig:likelihood}
 \end{figure}
 
+\subsection{Onset and recession}\label{subsec:onset}
+Persistence is right by construction wherever nothing changes, so the overall score flatters it. \Cref{tab:onset} splits cells by their state at the last usable pass.
+
+\begin{table}[H]
+\centering\small
+\caption{PR-AUC on the 2024 hold-out, split by each cell's state at the last usable Sentinel-1 pass.}
+\label{tab:onset}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}l l c c c c c@{}}
+\toprule
+\headrow \thead{Case} & \thead{Horizon} & \thead{Model} & \thead{Persist.} & \thead{Climat.} & \thead{Rain rule} & \thead{No skill} \\
+\midrule
+Onset (dry before)      & +6\,h  & \textbf{0.312} & 0.118 & 0.128 & 0.124 & 0.042 \\
+                        & +24\,h & \textbf{0.307} & 0.118 & 0.128 & 0.088 & 0.042 \\
+                        & +72\,h & \textbf{0.280} & 0.108 & 0.138 & 0.092 & 0.047 \\
+\rowrule
+Recession (wet before)  & +6\,h  & \textbf{0.818} & 0.760 & 0.784 & 0.570 & 0.571 \\
+                        & +24\,h & \textbf{0.824} & 0.760 & 0.784 & 0.563 & 0.571 \\
+                        & +72\,h & \textbf{0.803} & 0.725 & 0.761 & 0.509 & 0.535 \\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+\begin{keyfinding}\label{find:onset}
+The model predicts new flooding, not just persistence. Only about 4\,\% of cells that were dry at the last pass flood by the next one. The model ranks them at a PR-AUC of 0.28--0.31, about seven times chance and more than twice the best baseline.
+\end{keyfinding}
+
+\subsection{Which inputs matter}\label{subsec:ablation}
+Dropping one group of inputs at a time, and scoring on the training years only (train on 2023 and score 2025, then the reverse), shows what carries the model (\cref{tab:ablation}). Recent flooding dominates. Terrain, land cover and observed rain each add a little. Forecast rain, river discharge and soil moisture add nothing measurable across years: the model does split on discharge, but other inputs already carry the same information.
+
+\begin{table}[H]
+\centering\small
+\caption{Feature-group ablation on the training years (leave one monsoon out). Changes below about 0.005 are within noise.}
+\label{tab:ablation}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}l c c@{}}
+\toprule
+\headrow \thead{Inputs dropped} & \thead{PR-AUC} & \thead{Change} \\
+\midrule
+none & 0.535 & -- \\
+recent flooding (persistence) & 0.397 & $-$0.138 \\
+terrain & 0.522 & $-$0.013 \\
+land cover & 0.526 & $-$0.009 \\
+observed rain (IMERG) & 0.528 & $-$0.007 \\
+river discharge (GloFAS) & 0.535 & 0.000 \\
+forecast rain (GFS) & 0.537 & +0.002 \\
+soil moisture (SMAP) & 0.539 & +0.003 \\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+\subsection{A second variant, tried and not adopted}\label{subsec:v2}
+A second model (v2) added flooding in the surrounding 3 and 7\,km at the last pass, the distance to the nearest flooded cell, and 3- and 7-day rain over the upstream catchment in Bhutan and Arunachal Pradesh. On the training years it scored higher on all three random seeds (mean PR-AUC 0.544 against 0.536). On the 2024 hold-out it scored slightly \emph{lower} at every horizon, for example 0.644 against 0.648 at +24\,h. It lost on onset (0.278 against 0.307) and gained a little on recession. The difference is far inside the 2024 uncertainty, so the result is no improvement, and v1 remains the submitted model. Both models and v2's results are kept in the repository.
+
 \subsection{Uncertainty}\label{subsec:uncertainty}
 The predicted likelihoods are well calibrated: in ten quantile bins per horizon, the observed flooded fraction lies on the diagonal (\cref{fig:reliability}). A likelihood of 0.2 means about one cell in five of that kind was flooded. Sampling uncertainty comes from resampling whole scenes 200 times, because cells within a scene are correlated. The model's PR-AUC interval is about $\pm$0.06 at every horizon, for example 0.59--0.70 at +24\,h.
 
@@ -376,7 +428,7 @@ Every step in \cref{tab:cli} regenerates its outputs from the open sources. \cod
 \section{Conclusions}\label{sec:conclusions}
 Sentinel-1 change detection with a per-orbit dry-season reference maps monsoon flooding in the Brahmaputra valley with high precision (\cref{find:precise}). Its main weaknesses, flooded vegetation and exposed sandbars (\cref{find:sandbars}), are diagnosed and documented.
 
-Using those detections as labels, a gradient-boosted model fed only with data available at the issue time forecasts flood likelihood 6 to 72\,h ahead. On the held-out 2024 monsoon it beats persistence, climatology and a rain rule at every horizon, and its likelihoods are calibrated (\cref{find:skill}). The forecasts inherit the detector's blind spots and use single deterministic weather runs. The next steps are flooded-vegetation detection from VH and coherence, ensemble GFS and GloFAS inputs, and more monsoons as the GloFAS archive grows.
+Using those detections as labels, a gradient-boosted model fed only with data available at the issue time forecasts flood likelihood 6 to 72\,h ahead. On the held-out 2024 monsoon it beats persistence, climatology and a rain rule at every horizon, and its likelihoods are calibrated (\cref{find:skill}). It finds new flooding among cells that were dry at the last pass at about seven times chance (\cref{find:onset}). A second variant with neighbourhood and upstream-rain inputs did not improve on it (\cref{subsec:v2}). The forecasts inherit the detector's blind spots and use single deterministic weather runs. The next steps are flooded-vegetation detection from VH and coherence, ensemble GFS and GloFAS inputs, and more monsoons as the GloFAS archive grows.
 
 % =====================================================================
 \appendix

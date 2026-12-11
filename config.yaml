@@ -65,7 +65,7 @@ features:                            # Phase 3 inputs
     s1_label: 24                     # Sentinel-1 RTC scene processed and mapped within 24 h
 
 model:
-  table: table.pkl                   # v1: table.pkl; v2: table_v2.pkl (adds neighbourhood + upstream rain)
+  table: table.pkl                    # v1: table.pkl; v2: table_v2.pkl (adds neighbourhood + upstream rain)
   tag: v1                            # saved as data/models/model_<tag>.joblib
 
 demo:

@@ -104,6 +104,53 @@ Figures (all in `outputs/prediction/`):
 
 Cropland dominates the observed flood (71 %). Observed built-up area is near zero partly because SAR misses flooding in settlements: buildings brighten the radar return instead of darkening it. The predicted figures count whole 960 m cells, so they are an upper bound.
 
+### 4.1 Onset and recession
+
+Persistence is right by construction wherever nothing changes, so the overall score flatters it. Splitting cells by their state at the last usable pass shows where the model adds skill (`outputs/prediction/metrics_onset_recession_2024.csv`, PR-AUC):
+
+| Case | Horizon | Model | Persistence | Climatology | Rain rule | No skill |
+|---|---|---|---|---|---|---|
+| **Onset**: dry at the last pass, which flood? | +6 h | **0.312** | 0.118 | 0.128 | 0.124 | 0.042 |
+| | +24 h | **0.307** | 0.118 | 0.128 | 0.088 | 0.042 |
+| | +72 h | **0.280** | 0.108 | 0.138 | 0.092 | 0.047 |
+| **Recession**: flooded at the last pass, which stay flooded? | +6 h | **0.818** | 0.760 | 0.784 | 0.570 | 0.571 |
+| | +24 h | **0.824** | 0.760 | 0.784 | 0.563 | 0.571 |
+| | +72 h | **0.803** | 0.725 | 0.761 | 0.509 | 0.535 |
+
+- **Onset is the hard and useful case.** Only about 4 % of dry cells flood by the next pass. The model ranks them at 0.28–0.31, about 7× chance and more than twice the best baseline. Persistence cannot do this by construction.
+- **Recession** is easier: most flooded cells stay flooded. The model still beats every baseline.
+
+### 4.2 Which inputs matter
+
+Feature-group ablation on the **training years only** (train on 2023, score 2025, and the reverse; `outputs/prediction/ablation_v1.csv`). Each row drops one group and re-scores:
+
+| Dropped | PR-AUC | Change |
+|---|---|---|
+| none | 0.535 | — |
+| recent flooding (persistence) | 0.397 | −0.138 |
+| terrain | 0.522 | −0.013 |
+| land cover | 0.526 | −0.009 |
+| observed rain | 0.528 | −0.007 |
+| river discharge (GloFAS) | 0.535 | 0.000 |
+| forecast rain (GFS) | 0.537 | +0.002 |
+| soil moisture | 0.539 | +0.003 |
+
+Recent flooding carries the model; terrain, land cover and observed rain add a little each. Forecast rain, river discharge and soil moisture add nothing measurable across years. The model does split on discharge, but other inputs already carry the same information. Changes under about 0.005 are within noise (two folds; seed-to-seed spread about ±0.001).
+
+### 4.3 A second model variant (v2) was tried and not adopted
+
+v2 added five inputs (`src/floodintel/features.py`, `add_v2`):
+- flooding around each cell at the last pass (3 km and 7 km window means, distance to the nearest flooded cell);
+- 3- and 7-day IMERG rain over the upstream catchment (Bhutan and Arunachal, 89.5–97.5E, 26.9–29.5N).
+
+It was selected on the training years only, averaged over three random seeds:
+
+| | v1 | v1 + neighbourhood | v2 (+ upstream rain) |
+|---|---|---|---|
+| Training-years PR-AUC, mean of 3 seeds | 0.536 | 0.540 | 0.544 |
+
+On the 2024 hold-out it then scored **lower** than v1 at every horizon: 0.637 / 0.649 / 0.644 / 0.609 / 0.603 against 0.647 / 0.656 / 0.648 / 0.612 / 0.606. Its onset skill dropped (0.278 against 0.307 at +24 h) while its recession skill rose slightly. The difference is well inside the 2024 uncertainty (about ±0.06), so the honest summary is "no improvement". **v1 remains the submitted model.** v2's results are kept in `outputs/prediction/v2/`; both models are saved (`data/models/model_v1.joblib`, `model_v2.joblib`).
+
 ## 5. Uncertainty
 
 - **Calibration.** `outputs/prediction/reliability.png`: per horizon, the predicted likelihood is plotted against the observed flooded fraction in ten quantile bins. The points lie on the diagonal at every horizon (worst at +72 h, a few points under). A predicted 0.2 means about 20 % of such cells were flooded.
