@@ -25,5 +25,4 @@ docs/report/*.fls
 docs/report/*.fdb_latexmk
 docs/report/*.out
 docs/report/*.toc
-outputs/video/frames/
-outputs/video/*.mp4
+outputs/video/
