@@ -20,6 +20,21 @@ from matplotlib.colors import ListedColormap  # noqa: E402
 
 NAVY, PERI, BLUE, INK, OBS, PRED = "#13246E", "#6F8CF8", "#3355F5", "#1C1C28", "#DC3220", "#E66100"
 W, H, DPI = 19.2, 10.8, 100
+# seconds per slide, timed to docs/video_script.md at ~110 words a minute plus a pause; change both together
+PACE = dict(
+    title=18,
+    area=30,
+    events={"2024-06-29": 28, "2024-07-04": 18, "2024-07-11": 26},
+    frame=1.15,
+    last_frame=3,
+    validation=29,
+    method=44,
+    skill=37,
+    maps=33,
+    value=33,
+    limits=32,
+    close=26,
+)
 
 
 def _ffmpeg():
@@ -172,7 +187,7 @@ def run(cfg):
                     "Predictions are experimental, not official warnings",
                 ],
             ),
-            9,
+            PACE["title"],
         )
     )
     seq.append(
@@ -188,7 +203,7 @@ def run(cfg):
                     "Open data only: Sentinel-1/2, DEM, JRC water, IMERG, GFS, GloFAS, SMAP",
                 ],
             ),
-            16,
+            PACE["area"],
         )
     )
     for d, orb in cfg["detection"]["events"]:
@@ -202,11 +217,11 @@ def run(cfg):
                     o / "detection" / f"flood_{d}_o{orb}.png",
                     f"Reference · event · classes. New flood {stats['flood_km2']:,.0f} km² (red), pre-event water blue, hills grey.",
                 ),
-                12,
+                PACE["events"][d],
             )
         )
-    seq += [(p, 0.8) for p in season_frames(cfg, frames)]
-    seq[-1] = (seq[-1][0], 3)
+    seq += [(p, PACE["frame"]) for p in season_frames(cfg, frames)]
+    seq[-1] = (seq[-1][0], PACE["last_frame"])
 
     val = json.loads((o / "evaluation" / "detection_vs_s2_2023-09-03_o41.json").read_text())
     df = pd.DataFrame(
@@ -225,13 +240,30 @@ def run(cfg):
                 df,
                 "Precise but conservative: misses flooded vegetation; wet sandbars confuse it during recession.",
             ),
-            16,
+            PACE["validation"],
         )
     )
 
     metrics = o / "prediction" / "metrics_2024.csv"
     if metrics.exists():
         g = pd.read_csv(metrics).set_index(["horizon_h", "method"]).pr_auc
+        seq.append(
+            (
+                bullet_slide(
+                    frames / "035.png",
+                    "Predicted · how the forecast works",
+                    "Issue time → valid time, 6 to 72 hours ahead",
+                    [
+                        "Observed inputs: recent flooding (Sentinel-1), rain so far (IMERG), soil moisture (SMAP)",
+                        "Forecast and map inputs: rain forecast (GFS), river forecast (GloFAS), terrain, land cover",
+                        "Each input used only if it was available at the issue time: checked by a test",
+                        "Gradient-boosted trees, trained on the 2023 and 2025 monsoons",
+                        "Tested on 2024, which the model never saw",
+                    ],
+                ),
+                PACE["method"],
+            )
+        )
         seq.append(
             (
                 image_slide(
@@ -242,7 +274,7 @@ def run(cfg):
                     f"PR-AUC at +24 h: model {g[24, 'model']:.2f}, persistence {g[24, 'persistence']:.2f}, "
                     "no skill 0.09. Inputs only as available at issue time.",
                 ),
-                16,
+                PACE["skill"],
             )
         )
         for png in sorted((o / "prediction").glob("likelihood_*.png")):
@@ -255,9 +287,44 @@ def run(cfg):
                         png,
                         "Orange: predicted likelihood. Compare with the observed outcome.",
                     ),
-                    15,
+                    PACE["maps"],
                 )
             )
+        on = pd.read_csv(o / "prediction" / "metrics_onset_recession_2024.csv").query("case == 'onset' and horizon_h == 24")
+        on = on.set_index("method")
+        seq.append(
+            (
+                bullet_slide(
+                    frames / "06.png",
+                    "Predicted · where it adds value",
+                    "Predicting new flooding",
+                    [
+                        f"Cells dry at the last satellite pass: only {on.base_rate['model']:.0%} flood by the next one",
+                        f"The model ranks them at PR-AUC {on.pr_auc['model']:.2f}, about "
+                        f"{on.pr_auc['model'] / on.base_rate['model']:.0f}× chance ({on.base_rate['model']:.2f})",
+                        f"Persistence: {on.pr_auc['persistence']:.2f}. Copying the last map cannot predict new water",
+                        "Likelihoods are calibrated: 20 % predicted ≈ 20 % flooded",
+                    ],
+                ),
+                PACE["value"],
+            )
+        )
+    seq.append(
+        (
+            bullet_slide(
+                frames / "07.png",
+                "Limitations",
+                "What this prototype does not do",
+                [
+                    "Labels come from radar: flooding under crops and vegetation is under-counted",
+                    "Weather and river forecasts are single runs: no ensemble spread",
+                    "Only three monsoons of forecast archive; no depth or damage estimates",
+                    "Experimental estimates, not official flood warnings",
+                ],
+            ),
+            PACE["limits"],
+        )
+    )
 
     seq.append(
         (
@@ -270,7 +337,7 @@ def run(cfg):
                     "Predictions are experimental, not official warnings",
                 ],
             ),
-            15,
+            PACE["close"],
         )
     )
 
