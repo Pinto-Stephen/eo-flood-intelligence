@@ -1,0 +1,467 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage{floodreport}
+\graphicspath{{../../outputs/}}
+
+\title{EO Flood Intelligence: Sentinel-1 Flood Detection and 72-Hour Flood-Likelihood Prediction for Central Assam}
+\renewcommand{\frshorttitle}{EO Flood Intelligence \textbar\ Assam 2024}
+\newcommand{\frversion}{Draft v0.6 \textbar\ 11 December 2026}
+
+\begin{document}
+
+% =====================================================================
+\makecover
+  {EO Flood\\Intelligence}
+  {Flood detection and 72-hour flood likelihood\\for central Assam, June--July 2024}
+  {Technical report \textbar\ \frversion}
+  {topcoder-hat.pdf}
+
+% =====================================================================
+\thispagestyle{plain}
+{\sffamily\fontsize{20}{24}\selectfont\bfseries\color{frNavy}Document information}\par\vspace{6pt}
+{\small
+\begin{tabularx}{\linewidth}{@{}>{\bfseries\color{frNavy}}l L@{}}
+Challenge & Topcoder \texttimes\ Wipro ``EO Flood Intelligence: Multimodal Flood Detection and 72-Hour Prediction'' \\
+Study area & Central Assam, 90.5--92.5\,°E, 25.9--26.9\,°N (about 22{,}000\,km$^2$), UTM 46N (EPSG:32646) \\
+Event & Brahmaputra floods, second wave peaking 3--6 July 2024 \\
+Evaluation & Detection: Sentinel-2 (2023, 2024), NRSC map, ASDMA reports. Prediction: held-out 2024 monsoon \\
+Repository & \url{https://github.com/Pinto-Stephen/eo-flood-intelligence} \\
+Version & \frversion \\
+\end{tabularx}}
+\vspace{8pt}
+\begin{notebox}\textbf{Disclaimer.} All \predicted\ flood likelihoods in this report are \textbf{experimental research outputs}.
+They are not official flood forecasts or warnings. For official information, consult the India Meteorological Department,
+the Central Water Commission and the Assam State Disaster Management Authority.\end{notebox}
+\vspace{10pt}
+
+{\sffamily\fontsize{20}{24}\selectfont\bfseries\color{frNavy}Executive summary}\par\vspace{4pt}
+This report describes an open-data flood-intelligence prototype for the Brahmaputra valley in central Assam. It has two parts.
+\begin{itemize}
+  \item \textbf{Detection} (\cref{sec:detect}). Sentinel-1 change detection maps where water appeared compared with the dry season.
+  \item \textbf{Prediction} (\cref{sec:predict}). A gradient-boosted model estimates, for each 960\,m cell, the likelihood of flooding 6 to 72 hours ahead.
+\end{itemize}
+Every model input is used only after the time it would have been available in practice.
+
+\medskip
+\noindent
+\begin{minipage}[t]{0.235\linewidth}\keyfigure{1{,}833\,km$^2$}{new flooding observed\\11 Jul 2024}\end{minipage}\hfill
+\begin{minipage}[t]{0.235\linewidth}\keyfigure{0.97}{precision vs same-day\\Sentinel-2 water}\end{minipage}\hfill
+\begin{minipage}[t]{0.235\linewidth}\keyfigure{90}{Sentinel-1 scenes\\used as labels}\end{minipage}\hfill
+\begin{minipage}[t]{0.235\linewidth}\keyfigure{0.65}{PR-AUC at +24\,h vs 0.53\\for persistence (2024)}\end{minipage}
+\medskip
+
+\noindent The detector is precise but conservative. It misses flooded vegetation, and it confuses exposed sandbars with water during recession (\cref{subsec:val}). The predictor is trained on the 2023 and 2025 monsoons and tested on 2024, against persistence, climatology and a rain rule. It beats all three at every horizon from 6 to 72\,h (\cref{find:skill}), and it predicts where \emph{new} flooding appears, at about seven times chance (\cref{find:onset}).
+
+\newpage
+{\sffamily\fontsize{20}{24}\selectfont\bfseries\color{frNavy}Contents}\par\vspace{4pt}
+\begingroup\renewcommand{\contentsname}{}\vspace{-12mm}\tableofcontents\endgroup
+
+% =====================================================================
+\section{Introduction}\label{sec:intro}
+
+\subsection{Objectives}\label{subsec:objectives}
+The challenge asks for an open-data prototype that (i)~detects and delineates flooding, mainly with Sentinel-1 radar, and (ii)~estimates flood likelihood up to 72 hours ahead from several variables. The outputs must keep observed and predicted information separate and record the time stamps they rest on. \cref{tab:coverage} in \cref{app:coverage} maps every requirement to the section that addresses it.
+
+\subsection{Approach in brief}\label{subsec:approach}
+One detector (\cref{sec:detect}) serves two purposes. Run on the 2024 event, it produces the \observed\ flood maps. Run on every Sentinel-1 scene of three monsoons, it produces the labels that the prediction model learns from (\cref{sec:predict}). \cref{fig:pipeline} shows the chain. The remaining sections cover the study area (\cref{sec:area}), the data (\cref{sec:data}), exposure (\cref{sec:exposure}), the demo and reproducibility (\cref{sec:demo}), and conclusions (\cref{sec:conclusions}).
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[node distance=4mm and 6mm, font=\sffamily\small,
+  box/.style={draw=frGrey, rounded corners=2pt, align=center, minimum height=9mm, inner sep=3pt, fill=white, text=black},
+  obsbox/.style={box, draw=obs, fill=obs!8}, predbox/.style={box, draw=pred, fill=pred!10}, ->, >=Stealth, draw=frGrey]
+\node[box] (stac) {Planetary Computer STAC\\S1, S2, DEM, JRC, WorldCover};
+\node[obsbox, right=of stac] (det) {Sentinel-1 detector\\(\cref{sec:detect})};
+\node[obsbox, right=of det] (obs) {\textbf{Observed} flood maps\\GeoTIFF, area, metrics};
+\node[obsbox, below=of det] (lab) {Labels: 90 scenes\\960\,m flood fraction};
+\node[box, below=of stac] (met) {IMERG, SMAP, GFS, GloFAS\\time-stamped availability};
+\node[predbox, below=of lab] (feat) {Feature table\\(issue $I$, valid $V$)};
+\node[predbox, right=of feat] (mod) {Gradient boosting\\+ 3 baselines};
+\node[predbox, below=of obs] (pred) {\textbf{Predicted} likelihood\\6--72\,h, experimental};
+\node[box, below=of mod] (demo) {Map, notebook, CLI (\cref{sec:demo})};
+\draw (stac) -- (det); \draw (det) -- (obs); \draw (det) -- (lab);
+\draw (lab) -- (feat); \draw (met) |- (feat); \draw (feat) -- (mod); \draw (mod) -- (pred); \draw (mod) -- (demo);
+\draw[dashed, -] (obs) -- (pred) node[midway, right, font=\sffamily\scriptsize, text=frGrey]{kept separate};
+\end{tikzpicture}
+\caption{Processing chain. \observed\ products (red) and \predicted\ products (orange) are produced and displayed separately. Every step runs through one command-line tool, \code{python -m floodintel <step>}.}
+\label{fig:pipeline}
+\end{figure}
+
+% =====================================================================
+\section{Study area and event}\label{sec:area}
+
+\subsection{The July 2024 Brahmaputra floods}\label{subsec:event}
+The Brahmaputra valley floods every monsoon. 2024 was severe. A first wave in late May and June followed Cyclone Remal, and a second wave peaked around 3--6~July. On 5~July the Assam State Disaster Management Authority (ASDMA) reported 24.2~lakh people affected in 30 districts and 63{,}491\,ha of cropland inundated~\cite{asdma}. Two of the most affected districts, Morigaon (1.46~lakh) and Barpeta (1.39~lakh), lie inside the study box.\footnote{1~lakh = 100{,}000. ASDMA figures are verified from its daily report of 6~July~2024.} The waters receded from about 9~July.
+
+\subsection{Why central Assam}\label{subsec:why}
+The area was chosen after checking the data archives, not by assumption:
+\begin{itemize}
+  \item \textbf{Sentinel-1 coverage:} about 35 imaging days per monsoon from four relative orbits.
+  \item \textbf{Forecast archives:} GloFAS from 26~July~2023 and GFS from 2021, enough for a leakage-free set-up over three monsoons.
+  \item \textbf{Reference material:} NRSC/ISRO flood maps and ASDMA daily reports (\cref{subsec:val}).
+\end{itemize}
+
+% =====================================================================
+\section{Data}\label{sec:data}
+
+\subsection{Datasets}\label{subsec:datasets}
+\cref{tab:data} lists the datasets used. All are open. NASA Earthdata (IMERG, SMAP) and ECMWF (GloFAS) need free accounts. The full inventory, with formats, licences and limitations, is in \code{docs/data\_inventory.md}.
+
+\begin{table}[H]
+\centering\small
+\caption{Datasets, their role, and the time stamp that governs their use. Delays are conservative assumptions (\cref{subsec:leakage}).}
+\label{tab:data}
+\begin{tabularx}{\linewidth}{@{}l L l l@{}}
+\toprule
+\headrow \thead{Dataset} & \thead{Role} & \thead{Resolution} & \thead{Time stamp used} \\
+\midrule
+Sentinel-1 RTC (VV) & detection; prediction labels & 10\,m $\to$ 30/60\,m & acquisition (UTC) \\
+Sentinel-2 L2A & independent validation (MNDWI) & 20\,m $\to$ 30\,m & acquisition \\
+Copernicus DEM GLO-30 & hill mask; terrain features & 30\,m & static \\
+JRC Global Surface Water~\cite{pekel2016} & permanent water; feature & 30\,m & static \\
+ESA WorldCover 2021 & land-cover features; exposure & 10\,m & static \\
+GPM IMERG Late V07 (daily) & \textbf{observed} rain & 0.1° & day end + 24\,h \\
+NOAA GFS 0.25° APCP & \textbf{forecast} rain & 0.25° & cycle + 5\,h \\
+GloFAS v4 control forecast & discharge \textbf{forecast} & 0.05° & issue day + 24\,h \\
+SMAP L3 Enhanced & soil moisture & 9\,km & overpass + 48\,h \\
+NRSC/NDEM, ASDMA & reference (qualitative) & map / district & report date \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Access}\label{subsec:access}
+Sentinel-1, Sentinel-2, the DEM, JRC and WorldCover are read through the Microsoft Planetary Computer STAC API, and only the study box is loaded. For GFS, a byte-range request fetches just the precipitation field from NOAA's AWS archive. IMERG and SMAP are streamed: only the HDF5 chunks covering the box are read, which turns 30--660\,MB global files into a few kilobytes per day. ERA5 reanalysis is not used.
+
+% =====================================================================
+\section{Flood detection from Sentinel-1}\label{sec:detect}
+
+\subsection{Method}\label{subsec:method}
+For each relative orbit and year, a \textbf{dry-season reference} is the pixel-wise median of the February--April VV backscatter (in dB, after a $3\times3$ median filter against speckle). Using one orbit removes incidence-angle differences, and using one year keeps changes in rivers and land use out of the comparison. In each event scene, the water threshold $t$ comes from minimum-error thresholding~\cite{kittler1986}. Two reference samples are taken from the scene itself: pixels that are almost always water (JRC occurrence $\ge 90\%$) and pixels that are never water on flat land. A pixel is \emph{flood} when
+\begin{equation}
+\sigma^0_\text{event} < t \qquad\text{and}\qquad \sigma^0_\text{event} - \sigma^0_\text{dry} < -2\,\text{dB},
+\label{eq:flood}
+\end{equation}
+\noindent provided it was not water before: neither dark in the reference nor JRC occurrence $\ge 80\%$. Pixels that were water before form a separate pre-event water class. Hills are masked: a smoothed DEM above 150\,m or a slope above 10°. Clusters smaller than 10 pixels are removed. The output is a 30\,m class GeoTIFF, a 90\,m summary GeoTIFF and GeoJSON polygons.
+
+\subsection{Results for the 2024 event}\label{subsec:detresults}
+
+\begin{table}[H]
+\centering\small
+\caption{\observed\ flooding on the three Sentinel-1 dates around the July 2024 peak.}
+\label{tab:detect}
+\begin{tabular}{@{}l c r r r r@{}}
+\toprule
+\headrow \thead{Acquisition (UTC)} & \thead{Orbit} & \thead{Imaged} & \thead{Threshold} & \thead{New flood} & \thead{Pre-event water} \\
+\midrule
+29 Jun 2024 11:57 & 41 & 21{,}343\,km$^2$ & $-14.3$\,dB & \textbf{1{,}111\,km$^2$} & 866\,km$^2$ \\
+4 Jul 2024 12:05 & 114 & 7{,}099\,km$^2$ & $-14.1$\,dB & \textbf{667\,km$^2$} & 507\,km$^2$ \\
+11 Jul 2024 11:57 & 41 & 21{,}351\,km$^2$ & $-15.2$\,dB & \textbf{1{,}833\,km$^2$} & 796\,km$^2$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\noindent Orbit 41 covers almost the whole box but missed the 5~July peak. Orbit 114 imaged 4~July, but only the western third of the box. The 11~July map (\cref{fig:detect}) therefore shows water still standing after the peak.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{detection/flood_2024-07-11_o41.png}
+\caption{Sentinel-1 orbit 41: dry-season reference (left), 11~July~2024 event (centre) and classes (right). Red: new flood; blue: pre-event water; grey: masked hills.}
+\label{fig:detect}
+\end{figure}
+
+\subsection{Validation}\label{subsec:val}
+
+\subsubsection{Against same-day Sentinel-2}\label{subsubsec:s2}
+No cloud-free optical image exists for the July 2024 wave. We therefore ranked every Sentinel-1/Sentinel-2 pair in 2023--2024 by footprint overlap and time gap. The best is 3~September~2023: same day, same orbit, and 11{,}323\,km$^2$ of overlap after cloud masking. The reference is MNDWI $=(G-\mathrm{SWIR}_1)/(G+\mathrm{SWIR}_1) > 0$~\cite{xu2006}. We chose it over NDWI because the turbid Brahmaputra pushes NDWI below zero over open water. The detector was not tuned on this pair. Results are in \cref{tab:val}.\footnote{MNDWI uses the green and short-wave infrared bands. SWIR reflectance stays low over water however much sediment it carries.}
+
+\begin{table}[H]
+\centering\small
+\caption{Detection against Sentinel-2 MNDWI water. ``New water'' compares flood pixels with Sentinel-2 water that is not in the pre-event class.}
+\label{tab:val}
+\begin{tabular}{@{}l l r c c c c@{}}
+\toprule
+\headrow \thead{Pair (S1 / S2)} & \thead{Layer} & \thead{Area} & \thead{Prec.} & \thead{Recall} & \thead{F1} & \thead{IoU} \\
+\midrule
+3 Sep 2023 / 3 Sep 2023 & all water & 11{,}323\,km$^2$ & \textbf{0.97} & 0.64 & \textbf{0.77} & 0.62 \\
+ & new water (flood) & & \textbf{0.95} & 0.42 & 0.58 & 0.41 \\
+ & 500 balanced points & & 0.96 & 0.92 & 0.94 & 0.89 \\
+\midrule
+21 / 22 Sep 2024 (17\,h) & all water & 8{,}209\,km$^2$ & 0.61 & 0.61 & 0.61 & 0.44 \\
+ & new water (flood) & & 0.29 & 0.22 & 0.25 & 0.14 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{keyfinding}\label{find:precise}
+The detector is \textbf{precise but conservative}. When it reports water, optical data agrees 95--97\,\% of the time. It misses shallow water among crops and flooded vegetation, where the radar signal does not darken. Loosening the change criterion of \cref{eq:flood} from $-3$ to $-1.5$\,dB raises flood recall only from 0.33 to 0.38 (\cref{subsubsec:sens}), so the threshold is not what limits recall.
+\end{keyfinding}
+
+\begin{keyfinding}\label{find:sandbars}
+The weaker 2024 pair is explained by \textbf{sandbars}. Where Sentinel-1 says water and Sentinel-2 does not, the Sentinel-2 scene classification is mostly bare soil and vegetation with normal brightness. These are the Brahmaputra's \emph{chars} and mud flats, exposed as the river falls in late September. Wet, smooth sand reflects radar away just as calm water does.
+\end{keyfinding}
+
+\subsubsection{Against the NRSC flood map}\label{subsubsec:nrsc}
+The NRSC/NDEM map of 23~June~2024 shows extensive inundation across Barpeta and Nalbari, north of the Brahmaputra. Our 29~June map (\cref{fig:zoom}) shows the same pattern: dense flooding from Barpeta to about 91.25\,°E, thinning towards Nalbari, with the river channels correctly classed as pre-event water. The flood areas are also largest in the districts ASDMA reported as worst hit (\cref{subsec:event}).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.82\linewidth]{evaluation/zoom_barpeta_nalbari_2024-06-29.png}
+\caption{Barpeta--Nalbari, 29~June~2024. Compare NRSC map 2024/FL/AS/VAP/18a (23~June~2024), which is not reproduced here for licence reasons.}
+\label{fig:zoom}
+\end{figure}
+
+\subsubsection{Sensitivity to the change threshold}\label{subsubsec:sens}
+At 60\,m, the change threshold in \cref{eq:flood} was varied over $-1.5$, $-2$ and $-3$\,dB. Flood F1 moved only from 0.53 to 0.49, and precision stayed between 0.89 and 0.91. We use $-2$\,dB.
+
+\subsection{Error sources}\label{subsec:errors}
+\begin{itemize}
+  \item \textbf{False positives:} wet sandbars and mud flats during recession (\cref{find:sandbars}), residual radar shadow, and smooth surfaces such as tarmac.
+  \item \textbf{False negatives:} flooded vegetation and standing paddy, where double-bounce scattering \emph{brightens} the signal; shallow water under crops; urban flooding.
+  \item \textbf{Permanent water:} handled by the per-year dry reference plus the JRC rule. Channels that moved after 2021 can still appear as ``new'' water.
+  \item \textbf{Coverage:} a single orbit can miss the peak (5~July), and the 4~July map covers only the western third of the box.
+\end{itemize}
+
+% =====================================================================
+\section{Flood-likelihood prediction up to 72 hours}\label{sec:predict}
+
+\subsection{Targets}\label{subsec:targets}
+All 90 Sentinel-1 scenes of the 2023--2025 monsoons were classified with the detector at 60\,m and aggregated to 960\,m cells. The target is the fraction of each cell's imaged area that is new water. A cell counts as flooded above 0.1, and cells less than half imaged are left unlabelled. The model is trained on 2023 and 2025 (56 scenes, 7.1\,\% of cells flooded) and tested on 2024 (34 scenes, 9.0\,\%). Splitting by year prevents correlated neighbouring scenes from leaking test information.
+\begin{table}[H]
+\centering\small
+\caption{Label set on 960\,m cells.}
+\label{tab:labels}
+\begin{tabular}{@{}lrr@{}}
+\thead{Split} & \thead{Scenes} & \thead{Flooded} \\ \midrule
+Train 2023+25 & 56 & 7.1\,\% \\ \rowrule
+Test 2024 & 34 & 9.0\,\% \\ \bottomrule
+\end{tabular}
+\end{table}
+
+
+\subsection{Forecast definition and leakage control}\label{subsec:leakage}
+For a label observed at valid time $V$ and a horizon $h\in\{6,12,24,48,72\}$\,h, the forecast is issued at
+\begin{equation}
+I = V - h, \qquad t_\text{avail}(x) \le I \ \text{ for every input } x.
+\label{eq:leak}
+\end{equation}
+\noindent Each input carries the availability rule in \cref{tab:data}. The feature builder raises an error if \cref{eq:leak} is broken, and \code{tests/test\_leakage.py} tests the rules. Observed rain (IMERG) and forecast rain (GFS) are separate features and are never mixed.\footnote{All delays are conservative. Assuming a longer delay can only remove information from a forecast, never leak future information into it.}
+
+\subsection{Features}\label{subsec:features}
+There are 22 features:
+\begin{itemize}
+  \item \textbf{Observed rain:} IMERG over the last 1, 3, 7 and 14 days.
+  \item \textbf{Forecast rain:} GFS accumulation from $I$ to $V$, and its lead.
+  \item \textbf{River discharge:} the GloFAS forecast for the day covering $V$, absolute and as a ratio to the training-period median.
+  \item \textbf{Soil moisture:} the latest SMAP value and its age.
+  \item \textbf{Recent flooding:} the last observed flood fraction (Sentinel-1, available 24\,h after acquisition), its age, and the 30-day maximum.
+  \item \textbf{Terrain:} elevation, slope, height above nearest water, distance to water.
+  \item \textbf{Water and land cover:} JRC occurrence, and the fractions of cropland, built-up, tree cover and wetland.
+\end{itemize}
+
+\subsection{Model and baselines}\label{subsec:model}
+The model is histogram gradient-boosted trees~\cite{sklearn}, one model covering all horizons, with default-like settings that were not tuned on 2024. It is compared with three baselines:
+\begin{itemize}
+  \item \emph{persistence}: the last observed flood fraction;
+  \item \emph{climatology}: each cell's flood frequency in the training years;
+  \item \emph{rain rule}: observed 3-day rain plus forecast rain.
+\end{itemize}
+Every decision threshold is chosen on out-of-fold training predictions, training on one monsoon and predicting the other, so 2024 influences no choice.
+
+\subsection{Results on the 2024 hold-out}\label{subsec:results}
+The 2024 monsoon gives 34 Sentinel-1 scenes from 5~June to 28~September, or 400{,}581 cell-times per horizon. Of these, 9.0\,\% are flooded, so a forecast with no skill scores a PR-AUC of 0.09. \Cref{tab:skill} and \cref{fig:skill} compare the model with the baselines.
+
+\begin{table}[H]
+\centering\small
+\caption{Skill on the held-out 2024 monsoon. PR-AUC for each method; \emph{Gain vs persist.} is the 95\,\% paired scene-block bootstrap interval of the model's PR-AUC minus persistence's. F1, precision and recall are for the model at the threshold chosen on the training years.}
+\label{tab:skill}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}l c c c c c c@{}}
+\toprule
+\headrow \thead{Horizon} & \thead{Model} & \thead{Persist.} & \thead{Climat.} & \thead{Rain rule} & \thead{Gain vs persist.} & \thead{F1 (P\,/\,R)} \\
+\midrule
++6\,h  & \textbf{0.647} & 0.531 & 0.418 & 0.149 & +0.075 to +0.166 & 0.59 (0.51\,/\,0.70) \\
++12\,h & \textbf{0.656} & 0.531 & 0.418 & 0.130 & +0.091 to +0.170 & 0.59 (0.52\,/\,0.70) \\
++24\,h & \textbf{0.648} & 0.531 & 0.418 & 0.140 & +0.082 to +0.163 & 0.59 (0.52\,/\,0.68) \\
++48\,h & \textbf{0.612} & 0.482 & 0.418 & 0.133 & +0.098 to +0.167 & 0.56 (0.49\,/\,0.66) \\
++72\,h & \textbf{0.606} & 0.482 & 0.418 & 0.137 & +0.095 to +0.157 & 0.55 (0.48\,/\,0.65) \\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.78\linewidth]{prediction/pr_auc_by_horizon.png}
+\caption{PR-AUC by forecast horizon on the 2024 hold-out. The dotted line is the no-skill level.}
+\label{fig:skill}
+\end{figure}
+
+\begin{keyfinding}\label{find:skill}
+The model beats persistence, climatology and the rain rule at every horizon. Its margin over persistence, the strongest baseline, is +0.08 to +0.17 PR-AUC, and the paired bootstrap interval excludes zero at all five horizons. Skill falls only slowly with lead time, from 0.65 at 6--24\,h to 0.61 at 48--72\,h.
+\end{keyfinding}
+
+Persistence scores the same at 6, 12 and 24\,h because a Sentinel-1 label becomes usable 24\,h after acquisition and passes are about two days apart: for any horizon up to 24\,h, the latest usable scene is the same one. Rain alone barely beats no skill. It says when water arrives, not where it stands.
+
+\Cref{fig:likelihood} shows one valid time, 11~July~2024 11:57\,UTC. The forecasts issued 72\,h and 24\,h ahead place the flooding in the same floodplain belts as the observation. They are broader than the observed extent, as a precision of about 0.5 implies.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{prediction/likelihood_2024-07-11.png}
+\caption{\observed\ flood fraction on 11~July~2024 (left) beside the \predicted\ likelihood issued 72\,h (centre) and 24\,h (right) ahead. Grey: not imaged. Predictions are experimental.}
+\label{fig:likelihood}
+\end{figure}
+
+\subsection{Onset and recession}\label{subsec:onset}
+Persistence is right by construction wherever nothing changes, so the overall score flatters it. \Cref{tab:onset} splits cells by their state at the last usable pass.
+
+\begin{table}[H]
+\centering\small
+\caption{PR-AUC on the 2024 hold-out, split by each cell's state at the last usable Sentinel-1 pass.}
+\label{tab:onset}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}l l c c c c c@{}}
+\toprule
+\headrow \thead{Case} & \thead{Horizon} & \thead{Model} & \thead{Persist.} & \thead{Climat.} & \thead{Rain rule} & \thead{No skill} \\
+\midrule
+Onset (dry before)      & +6\,h  & \textbf{0.312} & 0.118 & 0.128 & 0.124 & 0.042 \\
+                        & +24\,h & \textbf{0.307} & 0.118 & 0.128 & 0.088 & 0.042 \\
+                        & +72\,h & \textbf{0.280} & 0.108 & 0.138 & 0.092 & 0.047 \\
+\rowrule
+Recession (wet before)  & +6\,h  & \textbf{0.818} & 0.760 & 0.784 & 0.570 & 0.571 \\
+                        & +24\,h & \textbf{0.824} & 0.760 & 0.784 & 0.563 & 0.571 \\
+                        & +72\,h & \textbf{0.803} & 0.725 & 0.761 & 0.509 & 0.535 \\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+\begin{keyfinding}\label{find:onset}
+The model predicts new flooding, not just persistence. Only about 4\,\% of cells that were dry at the last pass flood by the next one. The model ranks them at a PR-AUC of 0.28--0.31, about seven times chance and more than twice the best baseline.
+\end{keyfinding}
+
+\subsection{Which inputs matter}\label{subsec:ablation}
+Dropping one group of inputs at a time, and scoring on the training years only (train on 2023 and score 2025, then the reverse), shows what carries the model (\cref{tab:ablation}). Recent flooding dominates. Terrain, land cover and observed rain each add a little. Forecast rain, river discharge and soil moisture add nothing measurable across years: the model does split on discharge, but other inputs already carry the same information.
+
+\begin{table}[H]
+\centering\small
+\caption{Feature-group ablation on the training years (leave one monsoon out). Changes below about 0.005 are within noise.}
+\label{tab:ablation}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}l c c@{}}
+\toprule
+\headrow \thead{Inputs dropped} & \thead{PR-AUC} & \thead{Change} \\
+\midrule
+none & 0.535 & -- \\
+recent flooding (persistence) & 0.397 & $-$0.138 \\
+terrain & 0.522 & $-$0.013 \\
+land cover & 0.526 & $-$0.009 \\
+observed rain (IMERG) & 0.528 & $-$0.007 \\
+river discharge (GloFAS) & 0.535 & 0.000 \\
+forecast rain (GFS) & 0.537 & +0.002 \\
+soil moisture (SMAP) & 0.539 & +0.003 \\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+\subsection{A second variant, tried and not adopted}\label{subsec:v2}
+A second model (v2) added flooding in the surrounding 3 and 7\,km at the last pass, the distance to the nearest flooded cell, and 3- and 7-day rain over the upstream catchment in Bhutan and Arunachal Pradesh. On the training years it scored higher on all three random seeds (mean PR-AUC 0.544 against 0.536). On the 2024 hold-out it scored slightly \emph{lower} at every horizon, for example 0.644 against 0.648 at +24\,h. It lost on onset (0.278 against 0.307) and gained a little on recession. The difference is far inside the 2024 uncertainty, so the result is no improvement, and v1 remains the submitted model. Both models and v2's results are kept in the repository.
+
+\subsection{Uncertainty}\label{subsec:uncertainty}
+The predicted likelihoods are well calibrated: in ten quantile bins per horizon, the observed flooded fraction lies on the diagonal (\cref{fig:reliability}). A likelihood of 0.2 means about one cell in five of that kind was flooded. Sampling uncertainty comes from resampling whole scenes 200 times, because cells within a scene are correlated. The model's PR-AUC interval is about $\pm$0.06 at every horizon, for example 0.59--0.70 at +24\,h.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.48\linewidth]{prediction/reliability.png}
+\caption{Reliability of the predicted likelihood on the 2024 hold-out, by horizon.}
+\label{fig:reliability}
+\end{figure}
+
+GFS and GloFAS enter as single deterministic runs, so weather-forecast spread is not propagated. The likelihood is the model's uncertainty given those runs, not the full forecast uncertainty.
+
+\subsection{Limitations}\label{subsec:predlimits}
+\begin{limitation}
+The labels are Sentinel-1 detections, not ground truth. The model therefore learns to predict what Sentinel-1 will see as flooded, inheriting its blind spot for flooded vegetation (\cref{find:precise}).
+\end{limitation}
+\begin{limitation}
+Labels exist only at satellite passes (about 00 or 12\,UTC, every few days), so the 6 and 12\,h horizons are evaluated only at those times. Three monsoons is a short record. GloFAS represents large rivers only. Coarse inputs (GFS about 28\,km, SMAP 9\,km) carry no detail at Sentinel scale. No depth or damage is estimated.
+\end{limitation}
+
+% =====================================================================
+\section{Exposure}\label{sec:exposure}
+ESA WorldCover~2021 gives a first estimate of what the flooding touched on 11~July~2024 (\cref{tab:exposure}). Cropland is 71\,\% of the observed new flood. The observed built-up area is near zero partly because radar misses flooding among buildings, where walls brighten the return instead of darkening it. The predicted figures count whole 960\,m cells above the decision threshold, so they are an upper bound.
+
+\begin{table}[H]
+\centering\small
+\caption{Exposure on 11~July~2024 (ESA WorldCover~2021 classes 40 cropland and 50 built-up).}
+\label{tab:exposure}
+\begin{tabularx}{\linewidth}{@{}L r r r@{}}
+\toprule
+\headrow \thead{Layer} & \thead{Area (km$^2$)} & \thead{Cropland (km$^2$)} & \thead{Built-up (km$^2$)} \\
+\midrule
+\observed\ new flood, Sentinel-1 (30\,m) & 1{,}833 & 1{,}309 & 0.3 \\
+\predicted\ +24\,h, cells above threshold (960\,m) & 4{,}921 & 2{,}950 & 60 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% =====================================================================
+\section{Demonstration and reproducibility}\label{sec:demo}
+
+\subsection{Interactive map and notebook}\label{subsec:map}
+\code{outputs/demo/flood\_map.html} shows two families of layers that are switched on and off separately. \observed\ layers are named by acquisition time. \predicted\ (experimental) layers are named ``issued $I$ $\to$ valid $V$''. \code{notebooks/demo.ipynb} walks through all four phases using only the small results committed under \code{outputs/}, so it runs on a fresh clone in seconds.
+
+\subsection{Command-line pipeline}\label{subsec:cli}
+Every step in \cref{tab:cli} regenerates its outputs from the open sources. \code{config.yaml} holds every setting. The requirements are Python 3.12 and pinned, permissively licensed libraries, listed with their licences in the README. No GPU is needed. Unit tests cover the detector, the data readers and the leakage rules.
+
+\begin{table}[H]
+\centering\small
+\caption{Pipeline steps (\code{python -m floodintel <step>}).}
+\label{tab:cli}
+\begin{tabularx}{\linewidth}{@{}l L@{}}
+\toprule
+\headrow \thead{Step} & \thead{Output} \\
+\midrule
+\code{scenes}, \code{sample} & scene inventory; a sample of every dataset opened and georeferenced \\
+\code{detect}, \code{validate}, \code{sensitivity} & flood maps (\cref{subsec:detresults}); validation (\cref{subsec:val}) \\
+\code{labels}, \code{met}, \code{glofas} & label cube (\cref{subsec:targets}); streamed IMERG/SMAP; GloFAS \\
+\code{features}, \code{train} & feature table; model, baselines, 2024 metrics (\cref{subsec:results}) \\
+\code{demo} & interactive HTML map (\cref{subsec:map}) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% =====================================================================
+\section{Conclusions}\label{sec:conclusions}
+Sentinel-1 change detection with a per-orbit dry-season reference maps monsoon flooding in the Brahmaputra valley with high precision (\cref{find:precise}). Its main weaknesses, flooded vegetation and exposed sandbars (\cref{find:sandbars}), are diagnosed and documented.
+
+Using those detections as labels, a gradient-boosted model fed only with data available at the issue time forecasts flood likelihood 6 to 72\,h ahead. On the held-out 2024 monsoon it beats persistence, climatology and a rain rule at every horizon, and its likelihoods are calibrated (\cref{find:skill}). It finds new flooding among cells that were dry at the last pass at about seven times chance (\cref{find:onset}). A second variant with neighbourhood and upstream-rain inputs did not improve on it (\cref{subsec:v2}). The forecasts inherit the detector's blind spots and use single deterministic weather runs. The next steps are flooded-vegetation detection from VH and coherence, ensemble GFS and GloFAS inputs, and more monsoons as the GloFAS archive grows.
+
+% =====================================================================
+\appendix
+\crefalias{section}{appendix}
+\section{Requirements coverage}\label{app:coverage}
+
+\begin{table}[H]
+\centering\small
+\caption{Challenge requirements and where they are met. A per-file version is in \code{docs/requirements\_coverage.md}.}
+\label{tab:coverage}
+\begin{tabularx}{\linewidth}{@{}L l@{}}
+\toprule
+\headrow \thead{Requirement} & \thead{Where} \\
+\midrule
+Study area, event, data inventory, sample access & \cref{sec:area,sec:data} \\
+Pre/post Sentinel-1, flood map, permanent water removed & \cref{subsec:method,subsec:detresults} \\
+Reference comparison; precision, recall, F1, IoU; flooded area & \cref{subsec:val}, \cref{tab:detect,tab:val} \\
+Error sources: false positives, permanent water, terrain & \cref{subsec:errors} \\
+Multivariate inputs with sources and time stamps & \cref{tab:data}, \cref{subsec:features} \\
+Forecasts at 6--72\,h with issue and valid times; leakage control & \cref{subsec:leakage} \\
+Evaluation against a baseline; uncertainty; limitations & \cref{subsec:results,subsec:uncertainty,subsec:predlimits} \\
+Exposure of assets and land use & \cref{sec:exposure} \\
+Demo with observed and predicted layers kept separate & \cref{sec:demo} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{thebibliography}{9}\small
+\bibitem{asdma} Assam State Disaster Management Authority, \emph{Daily Flood Reports}, July 2024. \url{https://asdma.gov.in/pdf/flood_report/2024/} (site unavailable when checked on 11~December~2026: expired HTTPS certificate).
+\bibitem{kittler1986} J.~Kittler and J.~Illingworth, ``Minimum error thresholding,'' \emph{Pattern Recognition}, 19(1):41--47, 1986.
+\bibitem{xu2006} H.~Xu, ``Modification of normalised difference water index (NDWI) to enhance open water features in remotely sensed imagery,'' \emph{Int. J. Remote Sensing}, 27(14):3025--3033, 2006.
+\bibitem{pekel2016} J.-F.~Pekel, A.~Cottam, N.~Gorelick and A.~S.~Belward, ``High-resolution mapping of global surface water and its long-term changes,'' \emph{Nature}, 540:418--422, 2016.
+\bibitem{sklearn} F.~Pedregosa et al., ``Scikit-learn: Machine learning in Python,'' \emph{JMLR}, 12:2825--2830, 2011.
+\end{thebibliography}
+
+\end{document}

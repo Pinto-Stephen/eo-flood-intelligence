@@ -1,0 +1,43 @@
+{
+  "tag": "v2",
+  "table": "table_v2.pkl",
+  "features": [
+    "horizon_h",
+    "elev_m",
+    "slope_deg",
+    "hand_m",
+    "dist_water_km",
+    "jrc_occurrence",
+    "frac_cropland",
+    "frac_builtup",
+    "frac_tree",
+    "frac_wetland",
+    "prev_flood_frac",
+    "prev_flood_age_h",
+    "max_flood_frac_30d",
+    "rain_obs_1d_mm",
+    "rain_obs_3d_mm",
+    "rain_obs_7d_mm",
+    "rain_obs_14d_mm",
+    "rain_obs_days_missing",
+    "soil_moisture",
+    "soil_moisture_age_h",
+    "rain_fc_mm",
+    "gfs_lead_h",
+    "discharge_fc",
+    "discharge_ratio",
+    "glofas_lead_h",
+    "nbr3_flood_frac",
+    "nbr7_flood_frac",
+    "dist_prev_flood_km",
+    "rain_up_3d_mm",
+    "rain_up_7d_mm"
+  ],
+  "threshold": 0.21199770328039386,
+  "n_train": 3322630,
+  "n_test": 2002905,
+  "train_years": [
+    2023,
+    2025
+  ]
+}

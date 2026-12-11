@@ -1,0 +1,9 @@
+dropped,oof_pr_auc,change_vs_all
+none (all features),0.5352,0.0
+persistence,0.397,-0.1382
+rain_observed,0.5282,-0.007
+rain_forecast,0.537,0.0018
+river,0.5352,0.0
+soil,0.5386,0.0034
+terrain,0.5219,-0.0133
+land_cover,0.5264,-0.0088
