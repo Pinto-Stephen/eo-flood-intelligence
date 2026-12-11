@@ -26,3 +26,4 @@ docs/report/*.fdb_latexmk
 docs/report/*.out
 docs/report/*.toc
 outputs/video/
+.idea/
