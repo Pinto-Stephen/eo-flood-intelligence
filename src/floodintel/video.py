@@ -1,9 +1,10 @@
 """Phase 4 demo video: 1920x1080 slides and a flood-season animation rendered with matplotlib, joined with ffmpeg.
 
-Silent by design: narration can be recorded over it (docs/video_script.md). Needs `ffmpeg` on PATH.
+Silent by design: narration can be recorded over it (docs/video_script.md). Needs ffmpeg: on PATH, or `pip install imageio-ffmpeg`.
 """
 
 import json
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -19,6 +20,16 @@ from matplotlib.colors import ListedColormap  # noqa: E402
 
 NAVY, PERI, BLUE, INK, OBS, PRED = "#13246E", "#6F8CF8", "#3355F5", "#1C1C28", "#DC3220", "#E66100"
 W, H, DPI = 19.2, 10.8, 100
+
+
+def _ffmpeg():
+    """ffmpeg on PATH if it runs, else the binary bundled with imageio-ffmpeg (dev-only, not in requirements.txt)."""
+    exe = shutil.which("ffmpeg")
+    if exe and subprocess.run([exe, "-version"], capture_output=True).returncode == 0:
+        return exe
+    import imageio_ffmpeg
+
+    return imageio_ffmpeg.get_ffmpeg_exe()
 
 
 def _fig(bg="white"):
@@ -268,7 +279,7 @@ def run(cfg):
     mp4 = out / "flood_intel_demo.mp4"
     subprocess.run(
         [
-            "ffmpeg",
+            _ffmpeg(),
             "-y",
             "-loglevel",
             "error",
