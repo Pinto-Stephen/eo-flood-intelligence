@@ -12,7 +12,7 @@ An open-data prototype for central Assam, India (Barpeta, Nalbari, Morigaon, Nag
 | **Technical report** | [`docs/report/report.pdf`](docs/report/report.pdf) (20 pages) |
 | **Interactive map** | `outputs/demo/flood_map.html`: download and open in a browser. OBSERVED (Sentinel-1) and PREDICTED (experimental, "issued → valid") layers are kept separate |
 | **Notebook** | [`notebooks/demo.ipynb`](notebooks/demo.ipynb): all four phases from the committed results; runs offline in seconds |
-| **Demo video** | VIDEO_LINK |
+| **Demo video** | `demo_video.mp4` at the top of the submission ZIP (7 min: narrated walk-through, then the code running); kept out of git for size |
 | **Spec coverage** | [`docs/requirements_coverage.md`](docs/requirements_coverage.md): every deliverable mapped to a file |
 
 Results (2024 monsoon held out; trained on 2023 and 2025):

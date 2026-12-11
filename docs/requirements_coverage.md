@@ -13,7 +13,7 @@ Status: ✅ done · ⏳ in progress · ⚠️ partially met, with the limitation
 | 4 | Time-stamped outputs, observed separated from predicted | ✅ | Demo map layer names: `OBSERVED · <acquisition UTC>` vs `PREDICTED (experimental) +h · issued … → valid …` (`outputs/demo/flood_map.html`) |
 | 5 | Exposure of assets / land use | ✅ | Cropland and built-up area (ESA WorldCover) inside the observed 11 Jul 2024 flood and the +24 h predicted cells: `outputs/prediction/exposure.json`, report §6 |
 | 6 | Evaluation against reference data or independent periods | ✅ | Detection vs same-day Sentinel-2 and the NRSC 23 Jun 2024 map (`docs/phase2_detection.md`); prediction on the held-out 2024 monsoon (`outputs/prediction/metrics_2024.csv`) |
-| 7 | Reproducible code, demo video, technical report | ⏳ | Code and CLI ✅ (`README.md`); report `docs/report/report.pdf` ✅ (final copy at submission); video ⏳ |
+| 7 | Reproducible code, demo video, technical report | ✅ | Code and CLI ✅ (`README.md`); report `docs/report/report.pdf` ✅ (final copy at submission); video ✅ (`demo_video.mp4` in the submission ZIP) |
 
 ## Data usage rules
 
@@ -67,7 +67,7 @@ Status: ✅ done · ⏳ in progress · ⚠️ partially met, with the limitation
 | Shows issue and valid time; observed and predicted distinct | ✅ | `outputs/demo/flood_map.html` layer names and legend |
 | Report | ✅ | `docs/report/report.pdf` (LaTeX source alongside) |
 | Repo with setup, dependencies, data-access and config instructions | ✅ | `README.md`, `requirements.txt` (pinned), `config.yaml`, `docs/data_readiness.md` (accounts) |
-| Video | ⏳ | link in `README.md` |
+| Video | ✅ | `demo_video.mp4` in the submission ZIP (7:12; script `docs/video_script.md`) |
 
 ## Design and code quality (20 pts)
 
