@@ -66,7 +66,8 @@ def cmd_met(cfg):
             for product in fetch.MET:
                 dest = Path(cfg["paths"]["data"]) / "met" / product / f"{day:%Y%m%d}.npz"
                 if not dest.exists():
-                    jobs.append((product, f"{day:%Y-%m-%d}", cfg["aoi"]["bbox"], dest))
+                    bbox = cfg["features"]["upstream_bbox"] if product == "imerg_up" else cfg["aoi"]["bbox"]
+                    jobs.append((product, f"{day:%Y-%m-%d}", bbox, dest))
     print(f"{len(jobs)} product-days to fetch")
     with ProcessPoolExecutor(cfg["features"]["met_workers"]) as ex:
         for msg in ex.map(fetch.met_job, jobs):
@@ -80,6 +81,14 @@ def cmd_features(cfg):
 def cmd_train(cfg):
     print(model.run(cfg).to_string())
     print(model.evidence(cfg))
+
+
+def cmd_add_v2(cfg):
+    print(features.add_v2(cfg))
+
+
+def cmd_ablation(cfg):
+    print(model.ablation(cfg).to_string())
 
 
 def cmd_evidence(cfg):
@@ -106,6 +115,8 @@ STEPS = {
     "features": cmd_features,
     "train": cmd_train,
     "evidence": cmd_evidence,
+    "add_v2": cmd_add_v2,
+    "ablation": cmd_ablation,
     "demo": cmd_demo,
     "video": cmd_video,
 }

@@ -234,6 +234,7 @@ def smap_subset(sm, bbox):
 MET = {  # product -> (Earthdata short name, version)
     "imerg": ("GPM_3IMERGDL", "07"),  # IMERG Late daily precipitation (mm/day)
     "smap": ("SPL3SMP_E", "006"),  # SMAP L3 Enhanced soil moisture (m3/m3), AM and PM passes
+    "imerg_up": ("GPM_3IMERGDL", "07"),  # same product, cut to the upstream catchment box (features.upstream_bbox)
 }
 
 
@@ -255,7 +256,7 @@ def met_day(product, day, bbox, dest):
     if not res:
         return None
     with h5py.File(earthaccess.open(res[:1])[0]) as h:
-        if product == "imerg":
+        if product.startswith("imerg"):
             arr, _ = imerg_subset(h["precipitation"][0], h["lat"][:], h["lon"][:], bbox)
             out = dict(precip_mm=arr.astype("float32"))
         else:

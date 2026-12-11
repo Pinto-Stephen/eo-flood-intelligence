@@ -56,12 +56,17 @@ labels:                              # Phase 3 targets (python -m floodintel lab
 features:                            # Phase 3 inputs
   lead_in_days: 14                   # extra days before each monsoon window for antecedent rain / soil moisture
   met_workers: 2                     # parallel processes for streaming IMERG / SMAP
+  upstream_bbox: [89.5, 26.9, 97.5, 29.5]  # Brahmaputra catchment north/east of the AOI: Bhutan + Arunachal tributaries, Siang (Tibet beyond 29.5N not included)
   availability_h:                    # conservative delay from observation to availability (leakage control)
     imerg_daily_late: 24             # day end + 24 h (Late run latency ~14 h, plus daily aggregation)
     smap_l3: 48                      # overpass + 48 h
     gfs_publish: 5                   # GFS cycle files complete ~5 h after the cycle time
     glofas: 24                       # GloFAS 00 UTC forecast available by the next day
     s1_label: 24                     # Sentinel-1 RTC scene processed and mapped within 24 h
+
+model:
+  table: table.pkl                   # v1: table.pkl; v2: table_v2.pkl (adds neighbourhood + upstream rain)
+  tag: v1                            # saved as data/models/model_<tag>.joblib
 
 demo:
   valid_time: "2024-07-11T12:00"     # scene shown in the predicted layers

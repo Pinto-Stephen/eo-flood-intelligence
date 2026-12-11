@@ -279,3 +279,54 @@ def build(cfg):
     out.mkdir(parents=True, exist_ok=True)
     table.to_pickle(out / "table.pkl")
     return table
+
+
+# ---------------------------------------------------------------- v2 additions (added to the v1 table, keyed by row)
+def neighbourhood_features(prev, cell_km):
+    """Flooding around each cell at the last pass: mean flood fraction in 3x3 / 7x7 windows, distance to a flooded cell."""
+    from scipy import ndimage
+
+    known = np.isfinite(prev)
+    filled = np.where(known, prev, 0.0)
+    out = {}
+    for n in (3, 7):
+        w = ndimage.uniform_filter(known.astype(float), n, mode="constant")
+        out[f"nbr{n}_flood_frac"] = np.where(w > 0, ndimage.uniform_filter(filled, n, mode="constant") / np.maximum(w, 1e-9), np.nan)
+    wet = filled > 0.1
+    out["dist_prev_flood_km"] = ndimage.distance_transform_edt(~wet) * cell_km if wet.any() else np.full(prev.shape, np.nan)
+    return out
+
+
+def upstream_rain_features(cfg, issue):
+    """Mean observed rain over the upstream catchment box, summed over the 3 and 7 most recent IMERG days at `issue`."""
+    delay = cfg["features"]["availability_h"]["imerg_daily_late"]
+    days = imerg_days_available(issue, delay, 7)
+    check_no_leakage(days + (24 + delay) * HOUR, issue)
+    means = []
+    for d in days:
+        p = Path(cfg["paths"]["data"]) / "met" / "imerg_up" / f"{d:%Y%m%d}.npz"
+        means.append(float(np.nanmean(np.load(p)["precip_mm"])) if p.exists() else np.nan)
+    means = np.array(means)
+    return {f"rain_up_{n}d_mm": float(np.nansum(means[-n:])) if np.isfinite(means[-n:]).any() else np.nan for n in (3, 7)}
+
+
+def add_v2(cfg, upstream=True):
+    """Add neighbourhood (and upstream-rain) columns to the v1 table; writes table_v2.pkl, leaves table.pkl untouched."""
+    data = Path(cfg["paths"]["data"])
+    labels = xr.open_dataset(data / "labels" / "labels.nc").load()
+    t = pd.to_datetime(labels.time.values)
+    cell_km = cfg["labels"]["resolution_m"] * cfg["labels"]["cell_factor"] / 1000
+    table = pd.read_pickle(data / "features" / "table.pkl")
+    names = ["nbr3_flood_frac", "nbr7_flood_frac", "dist_prev_flood_km"] + (["rain_up_3d_mm", "rain_up_7d_mm"] if upstream else [])
+    new = {n: np.full(len(table), np.nan, dtype="float32") for n in names}
+    for (valid, issue), idx in table.groupby(["valid_time", "issue_time"]).indices.items():
+        k = int(np.argmin(abs(t - valid)))
+        prev = persistence_features(cfg, labels, k, issue)["prev_flood_frac"]
+        cols = neighbourhood_features(prev, cell_km) | (upstream_rain_features(cfg, issue) if upstream else {})
+        iy, ix = table.cell_y.to_numpy()[idx], table.cell_x.to_numpy()[idx]
+        for n, v in cols.items():
+            new[n][idx] = v[iy, ix] if np.ndim(v) else v
+    for n, v in new.items():
+        table[n] = v
+    table.to_pickle(data / "features" / "table_v2.pkl")
+    return table[names].describe().T

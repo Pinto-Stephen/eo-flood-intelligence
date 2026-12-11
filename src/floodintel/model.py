@@ -7,6 +7,7 @@ training predictions (fold = year), never on 2024.
 import json
 from pathlib import Path
 
+import joblib
 import numpy as np
 import pandas as pd
 from sklearn.ensemble import HistGradientBoostingClassifier
@@ -16,7 +17,7 @@ ID_COLS = ["split", "valid_time", "issue_time", "cell_y", "cell_x", "flood_frac"
 
 
 def load(cfg):
-    return pd.read_pickle(Path(cfg["paths"]["data"]) / "features" / "table.pkl")
+    return pd.read_pickle(Path(cfg["paths"]["data"]) / "features" / cfg["model"]["table"])
 
 
 def feature_cols(df):
@@ -91,15 +92,45 @@ def run(cfg):
             rows.append(dict(horizon_h=h, method=name) | scores(y, b_test[name][sel_te], thr, prob=name != "rain_rule"))
     metrics = pd.DataFrame(rows)
 
+    # changed cells: flooded state differs from the last observed pass, where persistence is right by construction elsewhere
+    changed_rows = []
+    prev_wet = test["prev_flood_frac"].to_numpy() > cfg["labels"]["flood_frac_min"]
+    changed = test["prev_flood_frac"].notna().to_numpy() & (prev_wet != (test["flooded"].to_numpy() == 1))
+    for h in cfg["horizons_h"]:
+        sel = changed & (test.horizon_h == h).to_numpy()
+        y = test.loc[sel, "flooded"].to_numpy()
+        for name, p in [("model", p_test)] + list(b_test.items()):
+            changed_rows.append(
+                dict(
+                    horizon_h=h,
+                    method=name,
+                    pr_auc=round(float(average_precision_score(y, p[sel])), 3),
+                    base_rate=round(float(y.mean()), 3),
+                    n=int(sel.sum()),
+                )
+            )
+
     out = Path(cfg["paths"]["outputs"]) / "prediction"
     out.mkdir(parents=True, exist_ok=True)
     metrics.to_csv(out / "metrics_2024.csv", index=False)
+    pd.DataFrame(changed_rows).to_csv(out / "metrics_changed_cells_2024.csv", index=False)
+    models = Path(cfg["paths"]["data"]) / "models"
+    models.mkdir(parents=True, exist_ok=True)
+    joblib.dump(dict(model=model, features=cols, threshold=thr_model), models / f"model_{cfg['model']['tag']}.joblib")
     test.assign(p_flood=p_test.astype("float32"))[
         ["valid_time", "issue_time", "horizon_h", "cell_y", "cell_x", "flood_frac", "flooded", "p_flood"]
     ].to_pickle(Path(cfg["paths"]["data"]) / "features" / "predictions_2024.pkl")
     (out / "model_info.json").write_text(
         json.dumps(
-            dict(features=cols, threshold=thr_model, n_train=len(train), n_test=len(test), train_years=sorted(map(int, np.unique(years)))),
+            dict(
+                tag=cfg["model"]["tag"],
+                table=cfg["model"]["table"],
+                features=cols,
+                threshold=thr_model,
+                n_train=len(train),
+                n_test=len(test),
+                train_years=sorted(map(int, np.unique(years))),
+            ),
             indent=2,
         )
     )
@@ -254,3 +285,43 @@ def evidence(cfg):
     )
     (out / "exposure.json").write_text(json.dumps(exposure, indent=2))
     return exposure
+
+
+# ---------------------------------------------------------------- feature-group ablation (training years only)
+GROUPS = dict(
+    persistence=["prev_flood_frac", "prev_flood_age_h", "max_flood_frac_30d"],
+    neighbourhood=["nbr3_flood_frac", "nbr7_flood_frac", "dist_prev_flood_km"],
+    rain_observed=["rain_obs_1d_mm", "rain_obs_3d_mm", "rain_obs_7d_mm", "rain_obs_14d_mm", "rain_obs_days_missing"],
+    rain_upstream=["rain_up_3d_mm", "rain_up_7d_mm"],
+    rain_forecast=["rain_fc_mm", "gfs_lead_h"],
+    river=["discharge_fc", "discharge_ratio", "glofas_lead_h"],
+    soil=["soil_moisture", "soil_moisture_age_h"],
+    terrain=["elev_m", "slope_deg", "hand_m", "dist_water_km", "jrc_occurrence"],
+    land_cover=["frac_cropland", "frac_builtup", "frac_tree", "frac_wetland"],
+)
+
+
+def oof_pr_auc(train, cols):
+    """Leave-one-monsoon-out PR-AUC on the training years: never touches the 2024 test monsoon."""
+    years = train.valid_time.dt.year.to_numpy()
+    oof = np.zeros(len(train))
+    for yr in np.unique(years):
+        m = fit(train.loc[years != yr, cols], train.loc[years != yr, "flooded"])
+        oof[years == yr] = m.predict_proba(train.loc[years == yr, cols])[:, 1]
+    return float(average_precision_score(train["flooded"], oof))
+
+
+def ablation(cfg):
+    train = load(cfg).query("split == 'train'").reset_index(drop=True)
+    cols = feature_cols(train)
+    rows = [dict(dropped="none (all features)", oof_pr_auc=oof_pr_auc(train, cols))]
+    for g, feats in GROUPS.items():
+        present = [c for c in feats if c in cols]
+        if present:
+            rows.append(dict(dropped=g, oof_pr_auc=oof_pr_auc(train, [c for c in cols if c not in present])))
+            print(rows[-1], flush=True)
+    res = pd.DataFrame(rows)
+    res["change_vs_all"] = res.oof_pr_auc - res.oof_pr_auc.iloc[0]
+    out = Path(cfg["paths"]["outputs"]) / "prediction" / f"ablation_{cfg['model']['tag']}.csv"
+    res.round(4).to_csv(out, index=False)
+    return res
